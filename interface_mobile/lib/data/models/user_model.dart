@@ -1,3 +1,5 @@
+import 'role_model.dart';
+
 class UserModel {
   final int id;
   final String nom;
