@@ -69,11 +69,4 @@ class AuthController extends GetxController {
     passwordController.clear();
     Get.offAllNamed(AppConstants.routeLogin);
   }
-
-  @override
-  void onClose() {
-    emailController.dispose();
-    passwordController.dispose();
-    super.onClose();
-  }
 }

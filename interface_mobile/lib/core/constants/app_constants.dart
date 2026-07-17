@@ -5,6 +5,7 @@ class AppConstants {
   static const String routeLogin = '/login';
   static const String routeDashboardExploitation = '/dashboard-exploitation';
   static const String routeDashboardDeveloppeur = '/dashboard-developpeur';
+  static const String routeTicketDetail = '/ticket-detail';
 
   // Storage keys
   static const String keyToken = 'token';

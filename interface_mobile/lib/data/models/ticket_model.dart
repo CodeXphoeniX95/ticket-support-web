@@ -1,3 +1,5 @@
+import 'category_model.dart';
+
 class TicketModel {
   final int id;
   final String titre;

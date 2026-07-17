@@ -1,3 +1,5 @@
+import 'category_model.dart';
+
 class CategoryModel {
   final int id;
   final String libelle;
