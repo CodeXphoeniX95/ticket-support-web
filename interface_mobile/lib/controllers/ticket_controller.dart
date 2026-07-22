@@ -22,6 +22,10 @@ class TicketController extends GetxController {
   final RxString errorMessage = ''.obs;
   final RxString selectedFilter = 'tous'.obs;
 
+  final RxString searchQuery = ''.obs;
+  final RxBool showMyTicketsOnly = false.obs;
+  final int currentUserId = 0;
+
   // Controller du champ commentaire
   final commentController = TextEditingController();
 
@@ -37,12 +41,45 @@ class TicketController extends GetxController {
   bool get isDeveloppeur => userRole == 'developpeur';
 
   // Tickets filtrés selon le filtre sélectionné
-  List<TicketModel> get filteredTickets {
-    if (selectedFilter.value == 'tous') return tickets;
-    return tickets
+List<TicketModel> get filteredTickets {
+  List<TicketModel> result = tickets;
+
+  // Filtre par statut
+  if (selectedFilter.value != 'tous') {
+    result = result
         .where((t) => t.statut == selectedFilter.value)
         .toList();
   }
+
+  // Filtre mes tickets uniquement
+  if (showMyTicketsOnly.value) {
+    final userId = _storage.read<Map>('user')?['id'] ?? 0;
+    result = result
+        .where((t) => t.assigneAId == userId)
+        .toList();
+  }
+
+  // Filtre par recherche
+  if (searchQuery.value.isNotEmpty) {
+    result = result
+        .where((t) => t.titre
+            .toLowerCase()
+            .contains(searchQuery.value.toLowerCase()))
+        .toList();
+  }
+
+  return result;
+}
+
+// Méthode pour la recherche
+void search(String query) {
+  searchQuery.value = query;
+}
+
+// Toggle switch mes tickets
+void toggleMyTickets() {
+  showMyTicketsOnly.value = !showMyTicketsOnly.value;
+}
 
   // INITIALISATION
 

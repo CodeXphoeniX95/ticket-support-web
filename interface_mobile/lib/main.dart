@@ -5,8 +5,10 @@ import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'controllers/auth_controller.dart';
 import 'controllers/ticket_controller.dart';
+import 'controllers/profile_controller.dart';
 import 'views/screens/login_screen.dart';
-import 'views/screens/dashboard_exploitation_screen.dart';
+import 'views/screens/home_screen.dart';
+import 'views/screens/ticket_detail_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,35 +39,29 @@ class MyApp extends StatelessWidget {
         // ── Dashboard Exploitation ──
         GetPage(
           name: AppConstants.routeDashboardExploitation,
-          page: () => const DashboardExploitationScreen(),
+          page: () => const HomeScreen(),
           binding: BindingsBuilder(() {
             Get.lazyPut(() => TicketController());
             Get.lazyPut(() => AuthController());
+            Get.lazyPut(() => ProfileController());
           }),
         ),
 
-        // ── Dashboard Développeur (placeholder pour l'instant) ──
+        // ── Dashboard Développeur ──
         GetPage(
           name: AppConstants.routeDashboardDeveloppeur,
-          page: () => const Scaffold(
-            body: Center(
-              child: Text('Dashboard Développeur — à venir'),
-            ),
-          ),
+          page: () => const HomeScreen(),
           binding: BindingsBuilder(() {
             Get.lazyPut(() => TicketController());
             Get.lazyPut(() => AuthController());
+            Get.lazyPut(() => ProfileController());
           }),
         ),
 
-        // ── Détail ticket (à venir) ──
+        // ── Détail ticket ──
         GetPage(
           name: AppConstants.routeTicketDetail,
-          page: () => const Scaffold(
-            body: Center(
-              child: Text('Détail ticket — à venir'),
-            ),
-          ),
+          page: () => const TicketDetailScreen(),
         ),
       ],
     );
