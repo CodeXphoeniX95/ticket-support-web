@@ -15,14 +15,36 @@ class TicketCommentModel {
     required this.createdAt,
   });
 
-  factory TicketCommentModel.fromJson(Map<String, dynamic> json) => TicketCommentModel(
-    id: json['id'],
-    ticketId: json['ticket_id'],
-    authorId: json['author_id'],
-    contenu: json['contenu'],
-    visibleClient: json['visible_client'],
-    createdAt: DateTime.parse(json['created_at']),
-  );
+  // ── Depuis notre API Laravel (mock) ──
+  factory TicketCommentModel.fromJson(Map<String, dynamic> json) =>
+      TicketCommentModel(
+        id: json['id'],
+        ticketId: json['ticket_id'],
+        authorId: json['author_id'],
+        contenu: json['contenu'],
+        visibleClient: json['visible_client'],
+        createdAt: DateTime.parse(json['created_at']),
+      );
+
+  // ── Depuis l'API OpenProject ──
+  factory TicketCommentModel.fromOpenProject(Map<String, dynamic> json) {
+    // Récupère l'ID de l'auteur depuis le lien href
+    int authorId = 0;
+    final userHref =
+        json['_links']?['user']?['href']?.toString();
+    if (userHref != null) {
+      authorId = int.tryParse(userHref.split('/').last) ?? 0;
+    }
+
+    return TicketCommentModel(
+      id: json['id'],
+      ticketId: 0,
+      authorId: authorId,
+      contenu: json['comment']?['raw'] ?? '',
+      visibleClient: true,
+      createdAt: DateTime.parse(json['createdAt']),
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,

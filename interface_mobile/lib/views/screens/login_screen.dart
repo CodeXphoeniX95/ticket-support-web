@@ -115,7 +115,7 @@ class LoginScreen extends StatelessWidget {
 
           // Champ Email
           Text(
-            'Email',
+            "Nom d'utilisateur",
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -124,11 +124,11 @@ class LoginScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           TextField(
-            controller: controller.emailController,
-            keyboardType: TextInputType.emailAddress,
+            controller: controller.usernameController,
+            keyboardType: TextInputType.text,
             autocorrect: false,
             decoration: const InputDecoration(
-              hintText: 'exemple@mediasoft.com',
+              hintText: "Nom d'utilisateur",
               prefixIcon: Icon(Icons.email_outlined),
             ),
           ),

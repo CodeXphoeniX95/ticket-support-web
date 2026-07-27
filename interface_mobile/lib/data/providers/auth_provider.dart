@@ -1,37 +1,38 @@
+import 'dart:convert';
+import 'package:get/get.dart';
 import '../models/user_model.dart';
-import '../models/role_model.dart';
+import '../../core/constants/app_constants.dart';
 
-class AuthProvider {
-  Future<UserModel> login(String email, String password) async {
-    await Future.delayed(const Duration(seconds: 1));
+class AuthProvider extends GetConnect {
+  @override
+  void onInit() {
+    httpClient.baseUrl = AppConstants.openProjectBaseUrl;
+    httpClient.timeout = const Duration(seconds: 30);
+    super.onInit();
+  }
 
-    if (email == 'goyi@mediasoft.com' && password == '1234') {
-      return UserModel(
-        id: 1,
-        nom: 'GOYITOR',
-        email: email,
-        statut: true,
-        organisationId: 1,
-        role: RoleModel(
-          id: 1,
-          libelle: 'service_exploitation',  
-        ),
+  Future<Map<String, dynamic>> login(String apiKey) async {
+    final credentials = base64Encode(
+      utf8.encode('apikey:$apiKey'),
+    );
 
-      );
-    } else if (email == 'pito@mediasoft.com' && password == '1234') {
-      return UserModel(
-        id: 2,
-        nom: 'PITO',
-        email: email,
-        statut: true,
-        organisationId: 1,
-        role: RoleModel(
-          id: 2,
-          libelle: 'developpeur',  
-        ),
-      );
+    final response = await httpClient.get(
+      '/api/v3/users/me',
+      headers: {
+        'Authorization': 'Basic $credentials',
+        'Content-Type': 'application/json',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      return {
+        'user': response.body,
+        'credentials': credentials,
+      };
+    } else if (response.statusCode == 401) {
+      throw Exception('Clé API incorrecte');
     } else {
-      throw Exception('Identifiants incorrects');
+      throw Exception('Erreur serveur : ${response.statusCode}');
     }
   }
 }

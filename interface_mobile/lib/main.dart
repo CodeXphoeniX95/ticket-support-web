@@ -13,7 +13,7 @@ import 'views/screens/ticket_detail_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await GetStorage.init();
-  runApp(const MyApp());
+  runApp(MyApp());
 }
 
 class MyApp extends StatelessWidget {
@@ -27,7 +27,6 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.theme,
       initialRoute: AppConstants.routeLogin,
       getPages: [
-        // ── Login ──
         GetPage(
           name: AppConstants.routeLogin,
           page: () => const LoginScreen(),
@@ -35,30 +34,24 @@ class MyApp extends StatelessWidget {
             Get.lazyPut(() => AuthController());
           }),
         ),
-
-        // ── Dashboard Exploitation ──
         GetPage(
           name: AppConstants.routeDashboardExploitation,
-          page: () => const HomeScreen(),
+          page: () => HomeScreen(),
           binding: BindingsBuilder(() {
             Get.lazyPut(() => TicketController());
             Get.lazyPut(() => AuthController());
             Get.lazyPut(() => ProfileController());
           }),
         ),
-
-        // ── Dashboard Développeur ──
         GetPage(
           name: AppConstants.routeDashboardDeveloppeur,
-          page: () => const HomeScreen(),
+          page: () => HomeScreen(),
           binding: BindingsBuilder(() {
             Get.lazyPut(() => TicketController());
             Get.lazyPut(() => AuthController());
             Get.lazyPut(() => ProfileController());
           }),
         ),
-
-        // ── Détail ticket ──
         GetPage(
           name: AppConstants.routeTicketDetail,
           page: () => const TicketDetailScreen(),

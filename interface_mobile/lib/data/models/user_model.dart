@@ -18,11 +18,11 @@ class UserModel {
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) => UserModel(
-    id: json['id'],
-    nom: json['nom'],
-    email: json['email'],
-    statut: json['statut'],
-    organisationId: json['organisation_id'],
+    id: int.tryParse(json['id'].toString()) ?? 0, // ← correction
+    nom: json['nom'] ?? '',
+    email: json['email'] ?? '',
+    statut: json['statut'] ?? true,
+    organisationId: int.tryParse(json['organisation_id'].toString()) ?? 0,
     role: json['role'] != null ? RoleModel.fromJson(json['role']) : null,
   );
 
