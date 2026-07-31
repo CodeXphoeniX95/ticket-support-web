@@ -9,14 +9,25 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ProfileController controller = Get.find<ProfileController>();
-    final AuthController authController = Get.find<AuthController>();
+    // S'assurer que ProfileController est injecté
+    final ProfileController controller = Get.isRegistered<ProfileController>()
+        ? Get.find<ProfileController>()
+        : Get.put(ProfileController());
+
+    final AuthController authController = Get.isRegistered<AuthController>()
+        ? Get.find<AuthController>()
+        : Get.put(AuthController());
 
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
         backgroundColor: AppTheme.primary,
         elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Get.back(),
+          tooltip: 'Retour',
+        ),
         title: const Text(
           'Mon Profil',
           style: TextStyle(
@@ -25,35 +36,45 @@ class ProfileScreen extends StatelessWidget {
             fontSize: 18,
           ),
         ),
-        automaticallyImplyLeading: false,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh, color: Colors.white),
+            onPressed: () => controller.loadUserFromStorage(),
+            tooltip: 'Actualiser',
+          ),
+        ],
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // ── Header avec avatar ──
-            _buildHeader(controller),
+      body: Obx(() {
+        final user = controller.currentUser.value;
 
-            const SizedBox(height: 24),
+        return SingleChildScrollView(
+          child: Column(
+            children: [
+              // Header avec avatar
+              _buildHeader(controller, user),
 
-            // ── Infos du user ──
-            _buildInfoSection(controller),
+              const SizedBox(height: 24),
 
-            const SizedBox(height: 24),
+              // Informations de l'utilisateur (Lecture Seule)
+              _buildInfoSection(controller, user),
 
-            // ── Bouton déconnexion ──
-            _buildLogoutButton(authController),
+              const SizedBox(height: 24),
 
-            const SizedBox(height: 32),
-          ],
-        ),
-      ),
+              // Bouton déconnexion
+              _buildLogoutButton(authController),
+
+              const SizedBox(height: 32),
+            ],
+          ),
+        );
+      }),
     );
   }
 
- 
-  // HEADER AVEC AVATAR
- 
-  Widget _buildHeader(ProfileController controller) {
+  // ============================================================
+  // HEADER AVEC AVATAR (Bleu)
+  // ============================================================
+  Widget _buildHeader(ProfileController controller, dynamic user) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -72,13 +93,12 @@ class ProfileScreen extends StatelessWidget {
       child: Column(
         children: [
           // Avatar
-          Obx(() => Stack(
+          Stack(
             alignment: Alignment.bottomRight,
             children: [
-              // Cercle avec initiales
               Container(
-                width: 100,
-                height: 100,
+                width: 96,
+                height: 96,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
@@ -88,7 +108,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.15),
+                      color: Colors.black.withValues(alpha: 0.15),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -98,18 +118,16 @@ class ProfileScreen extends StatelessWidget {
                   child: Text(
                     controller.userInitials,
                     style: TextStyle(
-                      color: controller.avatarColor,
-                      fontSize: 36,
+                      color: AppTheme.primary,
+                      fontSize: 34,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
               ),
-
-              // Bouton caméra (placeholder pour l'instant)
               Container(
-                width: 32,
-                height: 32,
+                width: 30,
+                height: 30,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
@@ -119,36 +137,36 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
                 child: Icon(
-                  Icons.camera_alt,
+                  Icons.person,
                   size: 16,
                   color: AppTheme.primary,
                 ),
               ),
             ],
-          )),
+          ),
 
           const SizedBox(height: 16),
 
-          // Nom
-          Obx(() => Text(
+          // Nom complet
+          Text(
             controller.userName,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 22,
+              fontSize: 20,
               fontWeight: FontWeight.bold,
             ),
-          )),
+          ),
 
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
 
-          // Rôle
-          Obx(() => Container(
+          // Rôle de l'utilisateur
+          Container(
             padding: const EdgeInsets.symmetric(
-              horizontal: 12,
+              horizontal: 14,
               vertical: 4,
             ),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
+              color: Colors.white.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
@@ -156,19 +174,20 @@ class ProfileScreen extends StatelessWidget {
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 13,
+                fontWeight: FontWeight.w500,
               ),
             ),
-          )),
+          ),
         ],
       ),
     );
   }
 
- 
-  // SECTION INFOS
- 
-  Widget _buildInfoSection(ProfileController controller) {
-    return Obx(() => Container(
+  // ============================================================
+  // SECTION INFORMATIONS PERSONNELLES (Lecture seule)
+  // ============================================================
+  Widget _buildInfoSection(ProfileController controller, dynamic user) {
+    return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -176,7 +195,7 @@ class ProfileScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -198,7 +217,7 @@ class ProfileScreen extends StatelessWidget {
           // Nom
           _buildInfoTile(
             icon: Icons.person_outline,
-            label: 'Nom',
+            label: 'Nom complet',
             value: controller.userName,
           ),
           const Divider(height: 24),
@@ -206,7 +225,7 @@ class ProfileScreen extends StatelessWidget {
           // Email
           _buildInfoTile(
             icon: Icons.email_outlined,
-            label: 'Email',
+            label: 'Adresse email',
             value: controller.userEmail,
           ),
           const Divider(height: 24),
@@ -217,25 +236,14 @@ class ProfileScreen extends StatelessWidget {
             label: 'Rôle',
             value: controller.userRole,
           ),
-
-          // Organisation (si disponible)
-          if (controller.currentUser.value?.organisationId != null) ...[
-            const Divider(height: 24),
-            _buildInfoTile(
-              icon: Icons.business_outlined,
-              label: 'Organisation',
-              value:
-                  'Organisation #${controller.currentUser.value!.organisationId}',
-            ),
-          ],
         ],
       ),
-    ));
+    );
   }
 
- 
-  // ITEM INFO
- 
+  // ============================================================
+  // ITEM INFORMATION
+  // ============================================================
   Widget _buildInfoTile({
     required IconData icon,
     required String label,
@@ -247,40 +255,43 @@ class ProfileScreen extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: AppTheme.primary.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(8),
+            color: AppTheme.primary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(icon, color: AppTheme.primary, size: 20),
         ),
         const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: AppTheme.textSecondary,
-                fontSize: 12,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: TextStyle(
-                color: AppTheme.textPrimary,
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
   }
 
- 
-  // BOUTON DECONNEXION
- 
+  // ============================================================
+  // BOUTON DÉCONNEXION
+  // ============================================================
   Widget _buildLogoutButton(AuthController authController) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -289,8 +300,7 @@ class ProfileScreen extends StatelessWidget {
           Get.dialog(
             AlertDialog(
               title: const Text('Déconnexion'),
-              content:
-                  const Text('Voulez-vous vraiment vous déconnecter ?'),
+              content: const Text('Voulez-vous vraiment vous déconnecter ?'),
               actions: [
                 TextButton(
                   onPressed: () => Get.back(),
@@ -299,14 +309,19 @@ class ProfileScreen extends StatelessWidget {
                     style: TextStyle(color: AppTheme.textSecondary),
                   ),
                 ),
-                TextButton(
+                ElevatedButton(
                   onPressed: () {
                     Get.back();
                     authController.logout();
                   },
-                  child: Text(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.error,
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  ),
+                  child: const Text(
                     'Déconnecter',
-                    style: TextStyle(color: AppTheme.error),
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -316,10 +331,10 @@ class ProfileScreen extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppTheme.error.withOpacity(0.08),
+            color: AppTheme.error.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: AppTheme.error.withOpacity(0.3),
+              color: AppTheme.error.withValues(alpha: 0.3),
             ),
           ),
           child: Row(

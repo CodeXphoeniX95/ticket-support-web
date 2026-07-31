@@ -2,6 +2,7 @@ class TicketCommentModel {
   final int id;
   final int ticketId;
   final int authorId;
+  final String? authorName;  // ← AJOUTE CETTE LIGNE
   final String contenu;
   final bool visibleClient;
   final DateTime createdAt;
@@ -13,36 +14,44 @@ class TicketCommentModel {
     required this.contenu,
     required this.visibleClient,
     required this.createdAt,
+    this.authorName,  // ← AJOUTE
   });
 
-  // ── Depuis notre API Laravel (mock) ──
   factory TicketCommentModel.fromJson(Map<String, dynamic> json) =>
       TicketCommentModel(
-        id: json['id'],
-        ticketId: json['ticket_id'],
-        authorId: json['author_id'],
-        contenu: json['contenu'],
-        visibleClient: json['visible_client'],
-        createdAt: DateTime.parse(json['created_at']),
+        id: int.tryParse(json['id'].toString()) ?? 0,
+        ticketId: int.tryParse(json['ticket_id'].toString()) ?? 0,
+        authorId: int.tryParse(json['author_id'].toString()) ?? 0,
+        authorName: json['author']?['name']?.toString() ?? json['author_name']?.toString(),  // ← AJOUTE
+        contenu: json['contenu'] ?? '',
+        visibleClient: json['visible_client'] ?? true,
+        createdAt: json['created_at'] != null
+            ? DateTime.parse(json['created_at'])
+            : DateTime.now(),
       );
 
-  // ── Depuis l'API OpenProject ──
   factory TicketCommentModel.fromOpenProject(Map<String, dynamic> json) {
-    // Récupère l'ID de l'auteur depuis le lien href
     int authorId = 0;
-    final userHref =
-        json['_links']?['user']?['href']?.toString();
+    String? authorName;
+    final userHref = json['_links']?['user']?['href']?.toString();
     if (userHref != null) {
-      authorId = int.tryParse(userHref.split('/').last) ?? 0;
+      final parts = userHref.split('/');
+      if (parts.length > 1) {
+        authorId = int.tryParse(parts.last) ?? 0;
+      }
+      authorName = json['_links']?['user']?['title']?.toString();
     }
 
     return TicketCommentModel(
-      id: json['id'],
+      id: int.tryParse(json['id'].toString()) ?? 0,
       ticketId: 0,
       authorId: authorId,
+      authorName: authorName,  // ← AJOUTE
       contenu: json['comment']?['raw'] ?? '',
       visibleClient: true,
-      createdAt: DateTime.parse(json['createdAt']),
+      createdAt: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'])
+          : DateTime.now(),
     );
   }
 

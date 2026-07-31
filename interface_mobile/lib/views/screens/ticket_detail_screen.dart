@@ -37,15 +37,10 @@ class TicketDetailScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Infos principales ──
               _buildInfoCard(ticket, controller),
               const SizedBox(height: 16),
-
-              // ── Actions (selon le rôle) ──
-              _buildActions(ticket, controller),
+              _buildActionsSection(ticket, controller, context),
               const SizedBox(height: 16),
-
-              // ── Commentaires ──
               _buildCommentsSection(controller),
             ],
           ),
@@ -67,7 +62,7 @@ class TicketDetailScreen extends StatelessWidget {
       ),
       title: Obx(() => Text(
         controller.selectedTicket.value != null
-            ? 'Ticket #${controller.selectedTicket.value!.id}'
+            ? 'Ticket ${controller.selectedTicket.value!.id}'
             : 'Détail ticket',
         style: const TextStyle(
           color: Colors.white,
@@ -75,6 +70,13 @@ class TicketDetailScreen extends StatelessWidget {
           fontSize: 18,
         ),
       )),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.refresh, color: Colors.white),
+          onPressed: () => controller.refresh(),
+          tooltip: 'Actualiser',
+        ),
+      ],
     );
   }
 
@@ -89,7 +91,7 @@ class TicketDetailScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -98,7 +100,37 @@ class TicketDetailScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Titre
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                ticket.reference.isNotEmpty ? ticket.reference : '${ticket.id}',
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+              if (ticket.openProjectId != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.green.shade50,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: Colors.green.shade300),
+                  ),
+                  child: Text(
+                    'OpenProject ${ticket.openProjectId}',
+                    style: TextStyle(
+                      color: Colors.green.shade800,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Text(
             ticket.titre,
             style: TextStyle(
@@ -108,8 +140,6 @@ class TicketDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-
-          // Statut + Priorité
           Row(
             children: [
               _buildBadge(
@@ -124,15 +154,14 @@ class TicketDetailScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-
-          // Infos détaillées
-          _buildInfoRow(Icons.category_outlined, 'Catégorie',
-              ticket.category?.libelle ?? 'Non définie'),
+          _buildInfoRow(Icons.person_outline, 'Client',
+              ticket.authorName ?? 'Non précisé'),
           const SizedBox(height: 8),
-          _buildInfoRow(Icons.person_outline, 'Assigné à',
-              ticket.assigneAId != null
-                  ? 'Utilisateur #${ticket.assigneAId}'
-                  : 'Non assigné'),
+          _buildInfoRow(Icons.category_outlined, 'Catégorie',
+              ticket.categoryName ?? ticket.category?.libelle ?? 'Non définie'),
+          const SizedBox(height: 8),
+          _buildInfoRow(Icons.engineering_outlined, 'Assigné à',
+              ticket.assigneeName ?? 'Non assigné'),
           const SizedBox(height: 8),
           _buildInfoRow(Icons.calendar_today_outlined, 'Créé le',
               _formatDate(ticket.createdAt)),
@@ -144,10 +173,7 @@ class TicketDetailScreen extends StatelessWidget {
             _buildInfoRow(Icons.check_circle_outline, 'Clôturé le',
                 _formatDate(ticket.closedAt!)),
           ],
-
           const Divider(height: 24),
-
-          // Description
           Text(
             'Description',
             style: TextStyle(
@@ -171,9 +197,11 @@ class TicketDetailScreen extends StatelessWidget {
   }
 
   // ══════════════════════════════════════
-  // ACTIONS SELON LE RÔLE
+  // SECTION ACTIONS (Bouton Traiter sans icône de paramètre)
   // ══════════════════════════════════════
-  Widget _buildActions(TicketModel ticket, TicketController controller) {
+  Widget _buildActionsSection(TicketModel ticket, TicketController controller, BuildContext context) {
+    final bool isClosed = ticket.statut == 'termine' || ticket.statut == 'closed';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -181,7 +209,7 @@ class TicketDetailScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -191,36 +219,110 @@ class TicketDetailScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Actions',
+            'Traitement du ticket',
             style: TextStyle(
               color: AppTheme.textPrimary,
               fontWeight: FontWeight.bold,
               fontSize: 16,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-          // Service de Exploitation : assigner + changer statut
+          // Exploitation / Triage : Bouton principal "Traiter la demande" (Désactivé si clôturé)
           if (controller.isServiceExploitation) ...[
-            if (ticket.assigneAId == null)
-              _buildActionButton(
-                label: 'Assigner ce ticket',
-                icon: Icons.person_add_outlined,
-                color: AppTheme.primary,
-                onTap: () => Get.toNamed('/assign-ticket'),
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: ElevatedButton(
+                onPressed: isClosed ? null : () => _showProcessTicketDialog(context, ticket, controller),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isClosed ? Colors.grey.shade300 : AppTheme.primary,
+                  disabledBackgroundColor: Colors.grey.shade300,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: Text(
+                  isClosed ? 'Demande clôturée' : 'Traiter la demande',
+                  style: TextStyle(
+                    color: isClosed ? Colors.grey.shade600 : Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
+                ),
               ),
-            const SizedBox(height: 8),
-            _buildStatusDropdown(ticket, controller),
+            ),
+            const SizedBox(height: 14),
+            if (!isClosed)
+              _buildStatusDropdown(ticket, controller, context)
+            else
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.purple.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.purple.shade200),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_outline, color: Colors.purple.shade800, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Ce ticket a été clôturé et archivé en lecture seule.',
+                        style: TextStyle(color: Colors.purple.shade900, fontSize: 13, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
 
-          // Développeur : changer statut si assigné à lui
+          // Développeur : Changement de statut uniquement si assigné à lui et non clôturé
           if (controller.isDeveloppeur) ...[
-            if (ticket.assigneAId != null)
-              _buildStatusDropdown(ticket, controller)
+            if (isClosed)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.purple.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.purple.shade200),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_outline, color: Colors.purple.shade800, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Ce ticket est clôturé.',
+                        style: TextStyle(color: Colors.purple.shade900, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (ticket.assigneAId == controller.currentUserId)
+              _buildStatusDropdown(ticket, controller, context)
             else
-              Text(
-                'Ce ticket ne vous est pas assigné',
-                style: TextStyle(color: AppTheme.textSecondary),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.amber.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.amber.shade200),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, color: Colors.amber.shade800, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Vous consultez ce ticket en lecture seule (seul l\'intervenant assigné peut modifier ce ticket).',
+                        style: TextStyle(color: Colors.amber.shade900, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
               ),
           ],
         ],
@@ -229,26 +331,221 @@ class TicketDetailScreen extends StatelessWidget {
   }
 
   // ══════════════════════════════════════
-  // DROPDOWN STATUT
+  // DIALOGUE "TRAITER LA DEMANDE"
   // ══════════════════════════════════════
-  Widget _buildStatusDropdown(TicketModel ticket, TicketController controller) {
+  void _showProcessTicketDialog(BuildContext context, TicketModel ticket, TicketController controller) async {
+    controller.loadUsers();
+    controller.loadOpenProjectProjects();
+
+    int? selectedAssigneeId = ticket.assigneAId;
+    String selectedPriority = ticket.priorite;
+    int? selectedProjectId = ticket.openProjectId;
+
+    final bool isNouveau = ticket.statut == 'soumis' || ticket.statut == 'new';
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            title: const Text('Traiter et Assigner le Ticket'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. Choix de l'Employé (Dev ou Exploitation seulement - pas de clients)
+                    const Text(
+                      'Assigner à un intervenant :',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    const SizedBox(height: 6),
+                    Obx(() {
+                      final employees = controller.users.where((user) {
+                        final r = (user.role?.libelle ?? '').toLowerCase();
+                        return r != 'client' && !r.contains('client');
+                      }).toList();
+
+                      return DropdownButtonFormField<int>(
+                        isExpanded: true,
+                        initialValue: selectedAssigneeId,
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                        hint: const Text('Sélectionner un intervenant'),
+                        items: employees.map((user) {
+                          return DropdownMenuItem<int>(
+                            value: user.id,
+                            child: Text('${user.nom} (${user.role?.libelle ?? "Employé"})'),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          setState(() {
+                            selectedAssigneeId = val;
+                          });
+                        },
+                      );
+                    }),
+
+                    const SizedBox(height: 16),
+
+                    // 2. Choix de la Priorité (Optionnel)
+                    const Text(
+                      'Priorité (Optionnel) :',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: selectedPriority,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'basse', child: Text('Basse')),
+                        DropdownMenuItem(value: 'normale', child: Text('Normale')),
+                        DropdownMenuItem(value: 'haute', child: Text('Haute')),
+                        DropdownMenuItem(value: 'critique', child: Text('Critique')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() {
+                            selectedPriority = val;
+                          });
+                        }
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // 3. Choix du Projet OpenProject (Obligatoire pour passer En Cours / Traiter)
+                    const Text(
+                      'Projet OpenProject :',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      ticket.openProjectId != null
+                          ? 'Projet attribué (modifiable en cas d\'erreur)'
+                          : (isNouveau ? 'Obligatoire lors du passage En cours' : 'Obligatoire *'),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: ticket.openProjectId != null ? AppTheme.textSecondary : Colors.orange.shade800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Obx(() {
+                      final projects = controller.openProjectProjects;
+                      return DropdownButtonFormField<int>(
+                        isExpanded: true,
+                        initialValue: selectedProjectId,
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                        hint: const Text('Sélectionner un projet OpenProject'),
+                        items: [
+                          if (isNouveau && ticket.openProjectId == null)
+                            const DropdownMenuItem<int>(
+                              value: null,
+                              child: Text('Aucun (pas encore d\'OpenProject)'),
+                            ),
+                          ...projects.map((p) {
+                            return DropdownMenuItem<int>(
+                              value: p['id'] as int,
+                              child: Text(p['name'] ?? 'Projet ${p['id']}'),
+                            );
+                          }),
+                        ],
+                        onChanged: (val) {
+                          setState(() {
+                            selectedProjectId = val;
+                          });
+                        },
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Annuler'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  if (selectedAssigneeId == null) {
+                    Get.snackbar(
+                      'Intervenant requis',
+                      'Veuillez sélectionner un intervenant à qui assigner la demande',
+                      snackPosition: SnackPosition.BOTTOM,
+                    );
+                    return;
+                  }
+
+                  // Projet obligatoire pour passer le ticket en cours / traiter s'il n'est pas déjà défini
+                  if (selectedProjectId == null) {
+                    Get.snackbar(
+                      'Projet OpenProject requis',
+                      'Le choix d\'un projet OpenProject est obligatoire pour traiter ce ticket et le passer En cours.',
+                      snackPosition: SnackPosition.BOTTOM,
+                    );
+                    return;
+                  }
+
+                  Navigator.pop(context);
+
+                  // Exécuter l'assignation, changement de statut et synchro OpenProject
+                  await controller.assignTicket(
+                    ticket.id,
+                    selectedAssigneeId!,
+                    projectId: selectedProjectId,
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primary,
+                ),
+                child: const Text(
+                  'Valider',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // ══════════════════════════════════════
+  // DROPDOWN CHANGEMENT DE STATUT (Sans Réouvert, Confirmation pour Clôturer)
+  // ══════════════════════════════════════
+  Widget _buildStatusDropdown(TicketModel ticket, TicketController controller, BuildContext context) {
+    final bool isNouveau = ticket.statut == 'soumis' || ticket.statut == 'new';
+    final bool canClose = controller.isServiceExploitation;
+
     final List<Map<String, String>> statuts = [
-      {'label': 'Nouveau', 'value': 'new'},
-      {'label': 'En cours', 'value': 'in_progress'},
-      {'label': 'Terminé', 'value': 'done'},
-      {'label': 'Suspendu', 'value': 'hold'},
-      {'label': 'Rejeté', 'value': 'rejected'},
-      {'label': 'Clôturé', 'value': 'closed'},
+      {'label': 'Nouveau', 'value': 'soumis'},
+      {'label': 'En cours', 'value': 'en_cours'},
+      {'label': 'Terminé', 'value': 'resolu'},
+      if (canClose) {'label': 'Clôturé', 'value': 'termine'},
+      if (isNouveau) {'label': 'Rejeté', 'value': 'rejete'},
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Changer le statut',
+          'Changer le statut du ticket :',
           style: TextStyle(
             color: AppTheme.textSecondary,
             fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 8),
@@ -260,7 +557,7 @@ class TicketDetailScreen extends StatelessWidget {
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
-              value: ticket.statut,
+              value: statuts.any((s) => s['value'] == ticket.statut) ? ticket.statut : statuts.first['value'],
               isExpanded: true,
               items: statuts.map((s) {
                 return DropdownMenuItem(
@@ -270,13 +567,105 @@ class TicketDetailScreen extends StatelessWidget {
               }).toList(),
               onChanged: (newStatus) {
                 if (newStatus != null && newStatus != ticket.statut) {
-                  controller.updateStatus(ticket.id, newStatus);
+                  if (newStatus == 'rejete') {
+                    _promptRejectionReason(context, ticket, controller);
+                  } else if (newStatus == 'termine') {
+                    _promptCloseConfirmation(context, ticket, controller);
+                  } else {
+                    controller.updateStatus(ticket.id, newStatus);
+                  }
                 }
               },
             ),
           ),
         ),
       ],
+    );
+  }
+
+  void _promptCloseConfirmation(BuildContext context, TicketModel ticket, TicketController controller) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clôturer le ticket'),
+        content: const Text('Voulez-vous vraiment clôturer ce ticket ? Il s\'agira d\'un archivage définitif.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              controller.updateStatus(ticket.id, 'termine');
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.purple,
+            ),
+            child: const Text(
+              'Clôturer',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _promptRejectionReason(BuildContext context, TicketModel ticket, TicketController controller) {
+    final reasonController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Motif du rejet (Obligatoire)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Veuillez saisir obligatoirement le motif expliquant le rejet :',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Saisir le motif du rejet...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final reason = reasonController.text.trim();
+              if (reason.isEmpty) {
+                Get.snackbar(
+                  'Erreur',
+                  'Le motif de rejet me me est obligatoire',
+                  snackPosition: SnackPosition.BOTTOM,
+                );
+                return;
+              }
+              Navigator.pop(context);
+              controller.updateStatus(ticket.id, 'rejete', reason: reason);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+            ),
+            child: const Text(
+              'Confirmer Rejet',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -291,7 +680,7 @@ class TicketDetailScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -310,7 +699,6 @@ class TicketDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
-          // Liste des commentaires
           Obx(() {
             if (controller.isLoadingComments.value) {
               return Center(
@@ -320,7 +708,7 @@ class TicketDetailScreen extends StatelessWidget {
 
             if (controller.comments.isEmpty) {
               return Text(
-                'Aucun commentaire pour l\'instant',
+                'Aucun commentaire',
                 style: TextStyle(color: AppTheme.textSecondary),
               );
             }
@@ -333,80 +721,45 @@ class TicketDetailScreen extends StatelessWidget {
           }),
 
           const Divider(height: 24),
-
-          // Champ nouveau commentaire
           _buildAddComment(controller),
         ],
       ),
     );
   }
 
-  // ══════════════════════════════════════
-  // ITEM COMMENTAIRE
-  // ══════════════════════════════════════
   Widget _buildCommentItem(TicketCommentModel comment) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: comment.visibleClient
-            ? Colors.blue.shade50
-            : Colors.grey.shade100,
+        color: Colors.grey.shade50,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: comment.visibleClient
-              ? Colors.blue.shade200
-              : Colors.grey.shade300,
-        ),
+        border: Border.all(color: Colors.grey.shade200),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // En-tête : auteur + date + badge visible client
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Utilisateur #${comment.authorId}',
+                comment.authorName ?? 'Utilisateur ${comment.authorId}',
                 style: TextStyle(
                   color: AppTheme.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              Row(
-                children: [
-                  if (comment.visibleClient)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.blue.shade100,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: const Text(
-                        'Visible client',
-                        style: TextStyle(
-                          color: Colors.blue,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: 8),
-                  Text(
-                    _formatDate(comment.createdAt),
-                    style: TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
+              Text(
+                _formatDate(comment.createdAt),
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 11,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-
-          // Contenu
           Text(
             comment.contenu,
             style: TextStyle(
@@ -420,9 +773,6 @@ class TicketDetailScreen extends StatelessWidget {
     );
   }
 
-  // ══════════════════════════════════════
-  // AJOUTER UN COMMENTAIRE
-  // ══════════════════════════════════════
   Widget _buildAddComment(TicketController controller) {
     final ticket = controller.selectedTicket.value;
     if (ticket == null) return const SizedBox.shrink();
@@ -439,8 +789,6 @@ class TicketDetailScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-
-        // Champ texte
         TextField(
           controller: controller.commentController,
           maxLines: 3,
@@ -450,31 +798,9 @@ class TicketDetailScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-
-        // Options + Bouton envoyer
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            // Visible client (service exploitation uniquement)
-            if (controller.isServiceExploitation)
-              Obx(() => Row(
-                children: [
-                  Checkbox(
-                    value: false,
-                    activeColor: AppTheme.primary,
-                    onChanged: (val) {},
-                  ),
-                  Text(
-                    'Visible par le client',
-                    style: TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              )),
-
-            // Bouton envoyer
             Obx(() => ElevatedButton.icon(
               onPressed: controller.isSubmitting.value
                   ? null
@@ -493,7 +819,9 @@ class TicketDetailScreen extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 minimumSize: Size.zero,
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 10),
+                  horizontal: 16,
+                  vertical: 10,
+                ),
               ),
             )),
           ],
@@ -503,7 +831,7 @@ class TicketDetailScreen extends StatelessWidget {
   }
 
   // ══════════════════════════════════════
-  // WIDGETS UTILITAIRES
+  // HELPERS ET BADGES
   // ══════════════════════════════════════
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Row(
@@ -536,9 +864,9 @@ class TicketDetailScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.4)),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Text(
         label,
@@ -551,41 +879,6 @@ class TicketDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActionButton({
-    required String label,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withOpacity(0.3)),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ══════════════════════════════════════
-  // HELPERS STATUT / PRIORITÉ
-  // ══════════════════════════════════════
   String _getStatusLabel(String statut) {
     const map = {
       'new': 'Nouveau',
@@ -594,6 +887,12 @@ class TicketDetailScreen extends StatelessWidget {
       'closed': 'Clôturé',
       'rejected': 'Rejeté',
       'hold': 'Suspendu',
+      'soumis': 'Nouveau',
+      'en_cours': 'En cours',
+      'resolu': 'Terminé',
+      'termine': 'Clôturé',
+      'reouvert': 'Réouvert',
+      'rejete': 'Rejeté',
     };
     return map[statut] ?? statut;
   }
@@ -606,16 +905,26 @@ class TicketDetailScreen extends StatelessWidget {
       'closed': Colors.grey,
       'rejected': Colors.red,
       'hold': Colors.purple,
+      'soumis': Colors.blue,
+      'en_cours': Colors.orange,
+      'resolu': Colors.green,
+      'termine': Colors.purple,
+      'reouvert': Colors.orange,
+      'rejete': Colors.red,
     };
     return map[statut] ?? Colors.grey;
   }
 
   String _getPriorityLabel(String priorite) {
     const map = {
-      'urgent': '🔴 Urgent',
-      'high': '🟠 Haute',
-      'normal': '🟡 Normale',
-      'low': '🟢 Basse',
+      'urgent': 'Urgent',
+      'critique': 'Critique',
+      'haute': 'Haute',
+      'high': 'Haute',
+      'normale': 'Normale',
+      'normal': 'Normale',
+      'basse': 'Basse',
+      'low': 'Basse',
     };
     return map[priorite] ?? priorite;
   }
@@ -623,8 +932,12 @@ class TicketDetailScreen extends StatelessWidget {
   Color _getPriorityColor(String priorite) {
     const map = {
       'urgent': Colors.red,
+      'critique': Colors.red,
+      'haute': Colors.orange,
       'high': Colors.orange,
+      'normale': Colors.amber,
       'normal': Colors.amber,
+      'basse': Colors.green,
       'low': Colors.green,
     };
     return map[priorite] ?? Colors.grey;

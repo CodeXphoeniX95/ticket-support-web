@@ -1,5 +1,3 @@
-import 'category_model.dart';
-
 class CategoryModel {
   final int id;
   final String libelle;
@@ -10,8 +8,8 @@ class CategoryModel {
   });
 
   factory CategoryModel.fromJson(Map<String, dynamic> json) => CategoryModel(
-    id: json['id'],
-    libelle: json['libelle'],
+    id: int.tryParse(json['id']?.toString() ?? '0') ?? 0,  
+    libelle: json['libelle']?.toString() ?? json['name']?.toString() ?? '',
   );
 
   Map<String, dynamic> toJson() => {

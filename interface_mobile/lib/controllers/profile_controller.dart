@@ -47,14 +47,16 @@ class ProfileController extends GetxController {
   String get userName => currentUser.value?.nom ?? 'Utilisateur';
   String get userEmail => currentUser.value?.email ?? '';
   String get userRole {
-    final role = _storage.read<String>(AppConstants.keyRole) ?? '';
-    switch (role) {
+    final role = currentUser.value?.role?.libelle ?? _storage.read<String>(AppConstants.keyRole) ?? '';
+    switch (role.toLowerCase()) {
       case 'service_exploitation':
-        return 'Service de Exploitation';
+      case 'exploitation':
+        return 'Service d\'Exploitation';
       case 'developpeur':
+      case 'developer':
         return 'Développeur';
       default:
-        return role;
+        return role.isNotEmpty ? role : 'Utilisateur';
     }
   }
 
@@ -70,10 +72,37 @@ class ProfileController extends GetxController {
   }
 
   // Couleur de l'avatar selon le rôle
-  Color get avatarColor {
-    final role = _storage.read<String>(AppConstants.keyRole) ?? '';
-    return role == 'service_exploitation'
-        ? const Color(0xFF1565C0)   // Bleu pour exploitation
-        : const Color(0xFF2E7D32);  // Vert pour développeur
+  Color get avatarColor => const Color(0xFF1565C0);
+
+  // Mettre à jour le profil utilisateur
+  Future<void> updateProfile({required String nom, required String email}) async {
+    isLoading.value = true;
+    try {
+      final Map? userData = _storage.read<Map>(AppConstants.keyUser);
+      final Map<String, dynamic> updatedMap = userData != null 
+          ? Map<String, dynamic>.from(userData) 
+          : {};
+
+      updatedMap['name'] = nom;
+      updatedMap['nom'] = nom;
+      updatedMap['email'] = email;
+
+      await _storage.write(AppConstants.keyUser, updatedMap);
+      currentUser.value = UserModel.fromJson(updatedMap);
+
+      Get.snackbar(
+        'Succès',
+        'Votre profil a été mis à jour avec succès',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } catch (e) {
+      Get.snackbar(
+        'Erreur',
+        'Échec de la mise à jour du profil',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } finally {
+      isLoading.value = false;
+    }
   }
 }

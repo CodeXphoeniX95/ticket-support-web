@@ -19,15 +19,9 @@ class LoginScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 60),
-
-              //LOGO
               _buildHeader(),
-
               const SizedBox(height: 48),
-
-              //FORMULAIRE
               _buildForm(controller),
-
               const SizedBox(height: 32),
             ],
           ),
@@ -36,32 +30,25 @@ class LoginScreen extends StatelessWidget {
     );
   }
 
-  // HEADER
   Widget _buildHeader() {
     return Column(
       children: [
-        // Logo 
         Image.asset(
-            'assets/images/logo_mediasoft.png',
-            width: 100,
-            height: 100,
+          'assets/images/logo_mediasoft.png',
+          width: 100,
+          height: 100,
         ),
-
         const SizedBox(height: 24),
-
         Text(
-        'Media Soft',
-        style: TextStyle(
-
+          'Media Soft',
+          style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
             color: AppTheme.textPrimary,
             letterSpacing: 0.5,
+          ),
         ),
-        ),
-
         const SizedBox(height: 8),
-
         Text(
           'Gestion des tickets de support',
           style: TextStyle(
@@ -73,7 +60,6 @@ class LoginScreen extends StatelessWidget {
     );
   }
 
-  // FORMULAIRE
   Widget _buildForm(AuthController controller) {
     return Container(
       padding: const EdgeInsets.all(24),
@@ -91,7 +77,6 @@ class LoginScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Titre
           Text(
             'Connexion',
             style: TextStyle(
@@ -100,9 +85,7 @@ class LoginScreen extends StatelessWidget {
               color: AppTheme.textPrimary,
             ),
           ),
-
           const SizedBox(height: 6),
-
           Text(
             'Connectez-vous avec vos identifiants',
             style: TextStyle(
@@ -110,12 +93,11 @@ class LoginScreen extends StatelessWidget {
               color: AppTheme.textSecondary,
             ),
           ),
-
           const SizedBox(height: 28),
-
-          // Champ Email
+          
+          // Email
           Text(
-            "Nom d'utilisateur",
+            'Email',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -124,18 +106,18 @@ class LoginScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           TextField(
-            controller: controller.usernameController,
-            keyboardType: TextInputType.text,
+            controller: controller.emailController,
+            keyboardType: TextInputType.emailAddress,
             autocorrect: false,
+            textInputAction: TextInputAction.next,
             decoration: const InputDecoration(
-              hintText: "Nom d'utilisateur",
+              hintText: 'exemple@mediasoft.com',
               prefixIcon: Icon(Icons.email_outlined),
             ),
           ),
-
           const SizedBox(height: 20),
 
-          //Champ Mot de passe
+          // Mot de passe
           Text(
             'Mot de passe',
             style: TextStyle(
@@ -148,6 +130,8 @@ class LoginScreen extends StatelessWidget {
           Obx(() => TextField(
             controller: controller.passwordController,
             obscureText: !controller.isPasswordVisible.value,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => controller.login(),
             decoration: InputDecoration(
               hintText: '••••••••',
               prefixIcon: const Icon(Icons.lock_outline),
@@ -162,10 +146,9 @@ class LoginScreen extends StatelessWidget {
               ),
             ),
           )),
-
           const SizedBox(height: 12),
 
-          //Message d'erreur
+          // Message d'erreur
           Obx(() => controller.errorMessage.value.isNotEmpty
               ? Container(
                   padding: const EdgeInsets.symmetric(
@@ -200,24 +183,38 @@ class LoginScreen extends StatelessWidget {
                   ),
                 )
               : const SizedBox.shrink()),
-
           const SizedBox(height: 28),
 
-          //Bouton Se connecter
-          Obx(() => ElevatedButton(
-            onPressed: controller.isLoading.value
-                ? null
-                : controller.login,
-            child: controller.isLoading.value
-                ? const SizedBox(
-                    height: 22,
-                    width: 22,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2.5,
+          // Bouton Se connecter
+          Obx(() => SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: controller.isLoading.value
+                  ? null
+                  : controller.login,
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: controller.isLoading.value
+                  ? const SizedBox(
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2.5,
+                      ),
+                    )
+                  : const Text(
+                      'Se connecter',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  )
-                : Text('Se connecter'),
+            ),
           )),
         ],
       ),

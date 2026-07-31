@@ -8,7 +8,12 @@ import 'controllers/ticket_controller.dart';
 import 'controllers/profile_controller.dart';
 import 'views/screens/login_screen.dart';
 import 'views/screens/home_screen.dart';
+import 'views/screens/dashboard_exploitation_screen.dart';
 import 'views/screens/ticket_detail_screen.dart';
+import 'views/screens/ticket_create_screen.dart';
+import 'views/screens/assign_ticket_screen.dart';
+import 'views/screens/openproject_projects_screen.dart';
+
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,7 +41,7 @@ class MyApp extends StatelessWidget {
         ),
         GetPage(
           name: AppConstants.routeDashboardExploitation,
-          page: () => HomeScreen(),
+          page: () => DashboardExploitationScreen(),
           binding: BindingsBuilder(() {
             Get.lazyPut(() => TicketController());
             Get.lazyPut(() => AuthController());
@@ -55,6 +60,27 @@ class MyApp extends StatelessWidget {
         GetPage(
           name: AppConstants.routeTicketDetail,
           page: () => const TicketDetailScreen(),
+          binding: BindingsBuilder(() {
+            Get.lazyPut(() => TicketController());
+          }),
+        ),
+        GetPage(
+          name: '/ticket-create',
+          page: () => const TicketCreateScreen(),
+          binding: BindingsBuilder(() {
+            Get.lazyPut(() => TicketController());
+          }),
+        ),
+        GetPage(
+          name: '/assign-ticket',
+          page: () => const AssignTicketScreen(),
+          binding: BindingsBuilder(() {
+            Get.lazyPut(() => TicketController());
+          }),
+        ),
+        GetPage(
+          name: '/openproject-projects',
+          page: () => const OpenProjectProjectsScreen(),
         ),
       ],
     );

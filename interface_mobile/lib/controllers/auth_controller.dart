@@ -13,7 +13,8 @@ class AuthController extends GetxController {
   final RxString errorMessage = ''.obs;
   final RxBool isPasswordVisible = false.obs;
 
-  final usernameController = TextEditingController();
+  // Controllers (recréés à chaque fois)
+  final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
   void togglePasswordVisibility() {
@@ -21,11 +22,16 @@ class AuthController extends GetxController {
   }
 
   Future<void> login() async {
-    final String username = usernameController.text.trim();
+    final String email = emailController.text.trim();
     final String password = passwordController.text.trim();
 
-    if (username.isEmpty || password.isEmpty) {
+    if (email.isEmpty || password.isEmpty) {
       errorMessage.value = 'Veuillez remplir tous les champs';
+      return;
+    }
+
+    if (!GetUtils.isEmail(email)) {
+      errorMessage.value = 'Adresse email invalide';
       return;
     }
 
@@ -33,44 +39,30 @@ class AuthController extends GetxController {
     errorMessage.value = '';
 
     try {
-      final result = await _authProvider.login(username, password);
+      final result = await _authProvider.login(email, password);
 
-      final data = result['user'];
-      final credentials = result['credentials'];
-
-      // Construit le UserModel depuis la réponse OpenProject
-      final user = UserModel(
-        id: int.tryParse(data['id'].toString()) ?? 0, // ← correction
-        nom: '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}'.trim(),
-        email: data['email'] ?? username,
-        statut: true,
-        organisationId: 1,
-      );
-
-      // Sauvegarde dans le storage
-      _storage.write(AppConstants.keyUser, user.toJson());
-      _storage.write(AppConstants.keyCredentials, credentials);
-
-      // Détermine le rôle depuis les groupes OpenProject
-      final groups = data['_links']?['groups'] ?? [];
-      String role = 'developpeur'; // rôle par défaut
-
-      // Si l'user est dans un groupe "exploitation" → service_exploitation
-      for (final group in groups) {
-        final groupTitle = group['title']?.toString().toLowerCase() ?? '';
-        if (groupTitle.contains('exploitation')) {
-          role = 'service_exploitation';
-          break;
-        }
+      // ✅ Sauvegarde du token
+      final token = result['token'];
+      if (token != null) {
+        _storage.write(AppConstants.keyToken, token);
+        print('✅ Token sauvegardé : ${token.substring(0, 20)}...');
       }
 
-      _storage.write(AppConstants.keyRole, role);
+      final userData = result['user'] ?? result;
+      final user = UserModel.fromJson(userData);
 
-      // Redirection selon le rôle
-      if (role == 'service_exploitation') {
+      _storage.write(AppConstants.keyUser, user.toJson());
+      _storage.write(AppConstants.keyRole, user.role?.libelle ?? 'developpeur');
+
+      print('✅ Rôle détecté : ${user.role?.libelle}');
+
+      // Redirection
+      if (user.role?.libelle == 'exploitation') {
         Get.offAllNamed(AppConstants.routeDashboardExploitation);
-      } else {
+      } else if (user.role?.libelle == 'developpeur') {
         Get.offAllNamed(AppConstants.routeDashboardDeveloppeur);
+      } else {
+        errorMessage.value = 'Rôle non reconnu';
       }
     } catch (e) {
       errorMessage.value = e.toString().replaceAll('Exception: ', '');
@@ -81,15 +73,16 @@ class AuthController extends GetxController {
 
   void logout() {
     _storage.erase();
-    usernameController.clear();
+    emailController.clear();
     passwordController.clear();
     Get.offAllNamed(AppConstants.routeLogin);
   }
 
-  @override
-  void onClose() {
-    usernameController.dispose();
-    passwordController.dispose();
-    super.onClose();
-  }
+  // ✅ On ne dispose plus les contrôleurs (GetX s'en charge)
+  // @override
+  // void onClose() {
+  //   emailController.dispose();
+  //   passwordController.dispose();
+  //   super.onClose();
+  // }
 }
