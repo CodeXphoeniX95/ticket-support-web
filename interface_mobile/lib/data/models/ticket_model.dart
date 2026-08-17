@@ -16,6 +16,7 @@ class TicketModel {
   final String? assigneeName;
   final String? authorName;
   final String? categoryName;
+  final String? productName;
   final int? openProjectId;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -38,6 +39,7 @@ class TicketModel {
     this.assigneeName,
     this.authorName,
     this.categoryName,
+    this.productName,
     this.openProjectId,
     required this.createdAt,
     required this.updatedAt,
@@ -54,9 +56,11 @@ class TicketModel {
       statut: json['status'] is Map
           ? json['status']['value']?.toString() ?? 'soumis'
           : json['status']?.toString() ?? 'soumis',
-      statutLabel: json['status'] is Map
-          ? json['status']['label']?.toString() ?? 'Soumis'
-          : json['status']?.toString() ?? 'Soumis',
+      statutLabel: _getStatutLabel(
+        json['status'] is Map
+            ? json['status']['value']?.toString() ?? json['status']['label']?.toString() ?? 'soumis'
+            : json['status']?.toString() ?? 'soumis',
+      ),
       statutColor: json['status'] is Map
           ? json['status']['color']?.toString() ?? '#3B82F6'
           : '#3B82F6',
@@ -80,6 +84,9 @@ class TicketModel {
       categoryName: json['category'] is Map
           ? json['category']['name']?.toString()
           : json['category']?.toString(),
+      productName: json['product'] is Map
+          ? json['product']['name']?.toString()
+          : json['product']?.toString(),
       openProjectId: json['openproject_wp_id'] != null
           ? (json['openproject_wp_id'] as num).toInt()
           : null,
@@ -171,4 +178,15 @@ class TicketModel {
     'updated_at': updatedAt.toIso8601String(),
     'closed_at': closedAt?.toIso8601String(),
   };
+
+  static String _getStatutLabel(String raw) {
+    final s = raw.toLowerCase().trim();
+    if (s == 'soumis' || s == 'new' || s == 'nouveau' || s == 'envoyé') return 'Nouveau';
+    if (s == 'en_cours' || s == 'in_progress') return 'En cours';
+    if (s == 'resolu' || s == 'done' || s == 'resolved' || s == 'à valider') return 'Terminé';
+    if (s == 'termine' || s == 'closed' || s == 'terminé') return 'Clôturé';
+    if (s == 'reouvert' || s == 'reopened') return 'Réouvert';
+    if (s == 'rejete' || s == 'rejected') return 'Rejeté';
+    return raw;
+  }
 }

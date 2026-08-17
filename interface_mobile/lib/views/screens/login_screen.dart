@@ -34,19 +34,17 @@ class LoginScreen extends StatelessWidget {
     return Column(
       children: [
         Image.asset(
-          'assets/images/logo_mediasoft.png',
+          'assets/images/logo.jpg',
           width: 100,
           height: 100,
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'Media Soft',
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: AppTheme.textPrimary,
-            letterSpacing: 0.5,
-          ),
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) {
+            return Icon(
+              Icons.confirmation_number,
+              size: 80,
+              color: AppTheme.primary,
+            );
+          },
         ),
         const SizedBox(height: 8),
         Text(
@@ -68,7 +66,7 @@ class LoginScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(alpha: 0.06),
             blurRadius: 20,
             offset: const Offset(0, 4),
           ),
@@ -156,10 +154,10 @@ class LoginScreen extends StatelessWidget {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: AppTheme.error.withOpacity(0.08),
+                    color: AppTheme.error.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: AppTheme.error.withOpacity(0.3),
+                      color: AppTheme.error.withValues(alpha: 0.3),
                     ),
                   ),
                   child: Row(

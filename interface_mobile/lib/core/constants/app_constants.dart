@@ -1,7 +1,7 @@
 class AppConstants {
   // ── Laravel API ──
-  //static const String baseUrl = 'http://127.0.0.1:8000';  
-  static const String baseUrl = 'http://172.17.71.55:8000';  
+  static const String baseUrl = 'http://172.17.71.87:8000';  
+  //static const String baseUrl = 'http://172.17.71.104:8000';  
 
   // ── OpenProject ──
   static const String openProjectBaseUrl = 'https://forge2.ebindoo.com';
@@ -10,6 +10,7 @@ class AppConstants {
 
   // ── Routes ──
   static const String routeLogin = '/login';
+  static const String routeAdminDashboard = '/admin-dashboard';
   static const String routeDashboardExploitation = '/dashboard-exploitation';
   static const String routeDashboardDeveloppeur = '/dashboard-developpeur';
   static const String routeTicketDetail = '/ticket-detail';

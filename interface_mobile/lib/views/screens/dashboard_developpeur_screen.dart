@@ -19,7 +19,7 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
       appBar: _buildAppBar(authController, controller),
       body: Column(
         children: [
-          _buildCompactHeader(controller),
+          _buildHeader(controller),
           _buildFilters(controller),
           Expanded(
             child: _buildTicketList(controller),
@@ -30,50 +30,42 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
   }
 
   // ============================================================
-  // APP BAR COMPACTE
+  // APP BAR ENLARGIE & CONFORTABLE
   // ============================================================
   PreferredSizeWidget _buildAppBar(AuthController authController, TicketController controller) {
     return AppBar(
       backgroundColor: AppTheme.primary,
       elevation: 0,
-      toolbarHeight: 46,
+      toolbarHeight: 52,
       automaticallyImplyLeading: false,
       title: const Text(
         'Espace Développeur',
         style: TextStyle(
           color: Colors.white,
           fontWeight: FontWeight.bold,
-          fontSize: 16,
+          fontSize: 17,
         ),
       ),
       actions: [
         IconButton(
-          icon: const Icon(Icons.person, color: Colors.white, size: 20),
+          icon: const Icon(Icons.person, color: Colors.white, size: 22),
           onPressed: () => Get.to(() => const ProfileScreen()),
           tooltip: 'Mon Profil',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36),
         ),
         IconButton(
-          icon: const Icon(Icons.folder_open, color: Colors.white, size: 20),
+          icon: const Icon(Icons.folder_open, color: Colors.white, size: 22),
           onPressed: () => Get.toNamed('/openproject-projects'),
           tooltip: 'Projets OpenProject',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36),
         ),
         IconButton(
-          icon: const Icon(Icons.refresh, color: Colors.white, size: 20),
-          onPressed: () => controller.refresh(),
+          icon: const Icon(Icons.refresh, color: Colors.white, size: 22),
+          onPressed: () => controller.refreshTickets(),
           tooltip: 'Actualiser',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36),
         ),
         IconButton(
-          icon: const Icon(Icons.logout, color: Colors.white, size: 20),
+          icon: const Icon(Icons.logout, color: Colors.white, size: 22),
           onPressed: () => authController.logout(),
           tooltip: 'Déconnexion',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36),
         ),
         const SizedBox(width: 4),
       ],
@@ -81,78 +73,86 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
   }
 
   // ============================================================
-  // RECHERCHE + SWITCH + KPI REHAUSSÉS & ULTRA-COMPACTS
+  // HEADER RECHERCHE + KPI REHAUSSÉS & CONFORTABLES
   // ============================================================
-  Widget _buildCompactHeader(TicketController controller) {
+  Widget _buildHeader(TicketController controller) {
     return Container(
       color: AppTheme.primary,
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
       child: Column(
         children: [
-          // Champ de recherche compact
+          // Champ de recherche agrandi
           SizedBox(
-            height: 36,
+            height: 42,
             child: TextField(
               onChanged: controller.search,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
+              style: const TextStyle(color: Colors.white, fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'Rechercher un ticket, client, référence...',
-                hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
-                prefixIcon: const Icon(Icons.search, color: Colors.white, size: 18),
+                hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13),
+                prefixIcon: const Icon(Icons.search, color: Colors.white, size: 20),
                 filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.18),
+                fillColor: Colors.white.withValues(alpha: 0.2),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 8),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 10),
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
 
-          // Ligne compacte : Switch + KPI Pills en ligne
+          // Switch + Badges KPI en ligne
           Obx(() {
             final userId = controller.currentUserId;
             final myTickets = controller.tickets.where((t) => t.assigneAId == userId).toList();
-            final enCours = myTickets.where((t) => t.statut == 'en_cours' || t.statut == 'in_progress').length;
-            final termine = myTickets.where((t) => t.statut == 'resolu' || t.statut == 'done').length;
-            final total = myTickets.length;
+            final enCours = myTickets.where((t) => t.statut.toLowerCase() == 'en_cours' || t.statut.toLowerCase() == 'in_progress').length;
+            final aValider = myTickets.where((t) => t.statut.toLowerCase() == 'resolu' || t.statut.toLowerCase() == 'done' || t.statut.toLowerCase() == 'resolved').length;
+            final termine = myTickets.where((t) => t.statut.toLowerCase() == 'termine' || t.statut.toLowerCase() == 'closed').length;
 
             return Row(
               children: [
-                // Switch compact "Mes tickets uniquement"
+                // Switch compact "Mes tickets assignés"
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Transform.scale(
+                      scale: 0.8,
+                      child: Switch(
+                        value: controller.showMyTicketsOnly.value,
+                        onChanged: (_) => controller.toggleMyTickets(),
+                        activeThumbColor: Colors.white,
+                        activeTrackColor: Colors.white.withValues(alpha: 0.5),
+                        inactiveThumbColor: Colors.white.withValues(alpha: 0.7),
+                        inactiveTrackColor: Colors.white.withValues(alpha: 0.2),
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                    const Text(
+                      'Mes assignés',
+                      style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 8),
+                // Mini-badges KPI avec défilement horizontal fluide
                 Expanded(
-                  child: Row(
-                    children: [
-                      Transform.scale(
-                        scale: 0.7,
-                        child: Switch(
-                          value: controller.showMyTicketsOnly.value,
-                          onChanged: (_) => controller.toggleMyTickets(),
-                          activeThumbColor: Colors.white,
-                          activeTrackColor: Colors.white.withValues(alpha: 0.5),
-                          inactiveThumbColor: Colors.white.withValues(alpha: 0.7),
-                          inactiveTrackColor: Colors.white.withValues(alpha: 0.2),
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      ),
-                      const Expanded(
-                        child: Text(
-                          'Mes tickets',
-                          style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildKpiPill('En cours', enCours, Colors.orangeAccent),
+                        const SizedBox(width: 4),
+                        _buildKpiPill('Terminé', aValider, Colors.purpleAccent),
+                        const SizedBox(width: 4),
+                        _buildKpiPill('Clôturé', termine, Colors.greenAccent),
+                      ],
+                    ),
                   ),
                 ),
-                // Mini-badges KPI
-                _buildKpiPill('En cours', enCours, Colors.amber),
-                const SizedBox(width: 4),
-                _buildKpiPill('Terminé', termine, Colors.greenAccent),
-                const SizedBox(width: 4),
-                _buildKpiPill('Mes tickets', total, Colors.lightBlue),
               ],
             );
           }),
@@ -163,7 +163,7 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
 
   Widget _buildKpiPill(String title, int count, Color accentColor) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(6),
@@ -174,11 +174,11 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
         children: [
           Text(
             '$title: ',
-            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.normal),
+            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.normal),
           ),
           Text(
             '$count',
-            style: TextStyle(color: accentColor, fontSize: 11, fontWeight: FontWeight.bold),
+            style: TextStyle(color: accentColor, fontSize: 12, fontWeight: FontWeight.bold),
           ),
         ],
       ),
@@ -186,7 +186,7 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
   }
 
   // ============================================================
-  // FILTRES DE STATUT COMPACTS
+  // FILTRES DE STATUT CONFORTABLES
   // ============================================================
   Widget _buildFilters(TicketController controller) {
     final List<Map<String, String>> filters = [
@@ -195,14 +195,16 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
       {'label': 'En cours', 'value': 'en_cours'},
       {'label': 'Terminé', 'value': 'resolu'},
       {'label': 'Clôturé', 'value': 'termine'},
+      {'label': 'Réouvert', 'value': 'reouvert'},
+      {'label': 'Rejeté', 'value': 'rejete'},
     ];
 
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Obx(
           () => Row(
             children: filters.map((filter) {
@@ -210,11 +212,11 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
               return GestureDetector(
                 onTap: () => controller.setFilter(filter['value']!),
                 child: Container(
-                  margin: const EdgeInsets.only(right: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  margin: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   decoration: BoxDecoration(
                     color: isSelected ? AppTheme.primary : Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: isSelected ? AppTheme.primary : Colors.grey.shade300,
                     ),
@@ -223,8 +225,8 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
                     filter['label']!,
                     style: TextStyle(
                       color: isSelected ? Colors.white : AppTheme.textPrimary,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      fontSize: 11,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontSize: 13,
                     ),
                   ),
                 ),
@@ -237,7 +239,7 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
   }
 
   // ============================================================
-  // LISTE DES TICKETS (DENSE & DYNAMIQUE)
+  // LISTE DES TICKETS
   // ============================================================
   Widget _buildTicketList(TicketController controller) {
     return Obx(() {
@@ -247,44 +249,19 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
         );
       }
 
-      if (controller.errorMessage.value.isNotEmpty) {
-        return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.error_outline, color: AppTheme.error, size: 36),
-              const SizedBox(height: 8),
-              Text(
-                controller.errorMessage.value,
-                style: TextStyle(color: AppTheme.error, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: controller.refresh,
-                style: ElevatedButton.styleFrom(minimumSize: const Size(120, 36)),
-                child: const Text('Réessayer'),
-              ),
-            ],
-          ),
-        );
-      }
-
       if (controller.filteredTickets.isEmpty) {
         return Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.inbox_outlined,
-                color: AppTheme.textSecondary,
-                size: 48,
-              ),
-              const SizedBox(height: 8),
+              Icon(Icons.inbox, size: 56, color: AppTheme.textSecondary),
+              const SizedBox(height: 12),
               Text(
-                'Aucune demande disponible',
+                'Aucun ticket trouvé',
                 style: TextStyle(
                   color: AppTheme.textSecondary,
-                  fontSize: 14,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
@@ -293,14 +270,13 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
       }
 
       return RefreshIndicator(
-        onRefresh: controller.refresh,
-        color: AppTheme.primary,
+        onRefresh: controller.refreshTickets,
         child: ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.all(12),
           itemCount: controller.filteredTickets.length,
           itemBuilder: (context, index) {
             final ticket = controller.filteredTickets[index];
-            return _buildTicketCard(ticket, controller);
+            return _buildTicketCard(ticket, controller, context);
           },
         ),
       );
@@ -308,11 +284,11 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
   }
 
   // ============================================================
-  // CARTE TICKET DÉVELOPPEUR ULTRA-COMPACTE (~68px - Permet d'en afficher >5)
+  // CARTE TICKET ZOOMÉE ET CONFORTABLE
   // ============================================================
-  Widget _buildTicketCard(TicketModel ticket, TicketController controller) {
-    final int currentUserId = controller.currentUserId;
-    final bool isAssignedToMe = ticket.assigneAId == currentUserId;
+  Widget _buildTicketCard(TicketModel ticket, TicketController controller, BuildContext context) {
+    final bool isUnassigned = ticket.assigneAId == null;
+    final bool isMyTicket = ticket.assigneAId == controller.currentUserId;
 
     return GestureDetector(
       onTap: () {
@@ -320,19 +296,22 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
         Get.toNamed('/ticket-detail');
       },
       child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: isAssignedToMe
-              ? Border.all(color: AppTheme.primary, width: 1.5)
-              : Border.all(color: Colors.grey.shade200),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isMyTicket
+                ? AppTheme.primary
+                : (isUnassigned ? Colors.orange.shade400 : Colors.grey.shade200),
+            width: isMyTicket ? 1.5 : (isUnassigned ? 1.2 : 1),
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
@@ -340,7 +319,7 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Ligne 1 : Réf/ID + Badge Assigné à moi + OpenProject + Priorité
+            // Ligne 1 : Réf/ID + Badges OpenProject + Priorité
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -348,53 +327,34 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
                   child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          ticket.reference.isNotEmpty ? ticket.reference : '${ticket.id}',
+                          ticket.reference.isNotEmpty ? ticket.reference : 'N° ${ticket.id}',
                           style: TextStyle(
                             color: AppTheme.textPrimary,
                             fontWeight: FontWeight.bold,
-                            fontSize: 11,
+                            fontSize: 12,
                           ),
                         ),
                       ),
-                      if (isAssignedToMe) ...[
-                        const SizedBox(width: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primary.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: AppTheme.primary.withValues(alpha: 0.4), width: 0.8),
-                          ),
-                          child: Text(
-                            'Assigné à moi',
-                            style: TextStyle(
-                              color: AppTheme.primary,
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
                       if (ticket.openProjectId != null) ...[
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: Colors.green.shade50,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(6),
                             border: Border.all(color: Colors.green.shade300, width: 0.8),
                           ),
                           child: Text(
-                            'OP ${ticket.openProjectId}',
+                            'OpenProject ${ticket.openProjectId}',
                             style: TextStyle(
                               color: Colors.green.shade800,
-                              fontSize: 9,
+                              fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -407,33 +367,34 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: 3),
+            const SizedBox(height: 6),
 
-            // Ligne 2 : Titre court (1 ligne max pour préserver la compacité)
+            // Ligne 2 : Titre du Ticket (Texte Agrandit 15px)
             Text(
               ticket.titre,
               style: TextStyle(
                 color: AppTheme.textPrimary,
                 fontWeight: FontWeight.bold,
-                fontSize: 13,
+                fontSize: 15,
               ),
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
 
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
 
-            // Ligne 3 : Statut + Client
+            // Ligne 3 : Statut + Client (Auteur) + Assigné à (Intervenant)
             Row(
               children: [
                 _buildStatusBadge(ticket.statut),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Client : ${ticket.authorName ?? "Demande client"}',
+                    'Client: ${ticket.authorName ?? "Non précisé"} • Intervenant: ${isUnassigned ? "Non assigné" : ticket.assigneeName ?? "Assigné"}',
                     style: TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 11,
+                      color: isUnassigned ? Colors.orange.shade800 : AppTheme.textSecondary,
+                      fontSize: 12,
+                      fontWeight: isUnassigned ? FontWeight.w600 : FontWeight.normal,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -446,42 +407,41 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
     );
   }
 
-  // ============================================================
-  // BADGES STATUT ET PRIORITÉ COMPACTS
-  // ============================================================
   Widget _buildStatusBadge(String statut) {
     final Map<String, Map<String, dynamic>> statusConfig = {
       'soumis': {'label': 'Nouveau', 'color': Colors.blue},
       'new': {'label': 'Nouveau', 'color': Colors.blue},
       'en_cours': {'label': 'En cours', 'color': Colors.orange},
       'in_progress': {'label': 'En cours', 'color': Colors.orange},
-      'resolu': {'label': 'Terminé', 'color': Colors.green},
-      'done': {'label': 'Terminé', 'color': Colors.green},
-      'termine': {'label': 'Clôturé', 'color': Colors.purple},
-      'closed': {'label': 'Clôturé', 'color': Colors.grey},
+      'resolu': {'label': 'Terminé', 'color': Colors.purple},
+      'done': {'label': 'Terminé', 'color': Colors.purple},
+      'resolved': {'label': 'Terminé', 'color': Colors.purple},
+      'termine': {'label': 'Clôturé', 'color': Colors.green},
+      'closed': {'label': 'Clôturé', 'color': Colors.green},
       'rejete': {'label': 'Rejeté', 'color': Colors.red},
       'rejected': {'label': 'Rejeté', 'color': Colors.red},
-      'reouvert': {'label': 'Réouvert', 'color': Colors.amber},
+      'reouvert': {'label': 'Réouvert', 'color': Colors.deepOrange},
+      'reopened': {'label': 'Réouvert', 'color': Colors.deepOrange},
     };
 
     final config = statusConfig[statut] ?? {'label': statut, 'color': Colors.grey};
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: (config['color'] as Color).withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
+        color: (config['color'] as Color).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: (config['color'] as Color).withValues(alpha: 0.4),
-          width: 0.8,
+          color: (config['color'] as Color).withValues(alpha: 0.5),
+          width: 0.9,
         ),
       ),
       child: Text(
         config['label'] as String,
         style: TextStyle(
           color: config['color'] as Color,
-          fontSize: 10,
           fontWeight: FontWeight.bold,
+          fontSize: 11,
         ),
       ),
     );
@@ -489,24 +449,36 @@ class DashboardDeveloppeurScreen extends StatelessWidget {
 
   Widget _buildPriorityBadge(String priorite) {
     final Map<String, Map<String, dynamic>> priorityConfig = {
-      'critique': {'label': 'Critique', 'color': Colors.red},
-      'urgent': {'label': 'Urgent', 'color': Colors.red},
+      'basse': {'label': 'Basse', 'color': Colors.grey},
+      'low': {'label': 'Basse', 'color': Colors.grey},
+      'normale': {'label': 'Normale', 'color': Colors.blue},
+      'normal': {'label': 'Normale', 'color': Colors.blue},
       'haute': {'label': 'Haute', 'color': Colors.orange},
       'high': {'label': 'Haute', 'color': Colors.orange},
-      'normale': {'label': 'Normale', 'color': Colors.amber},
-      'normal': {'label': 'Normale', 'color': Colors.amber},
-      'basse': {'label': 'Basse', 'color': Colors.green},
-      'low': {'label': 'Basse', 'color': Colors.green},
+      'urgente': {'label': 'Urgente', 'color': Colors.red},
+      'urgent': {'label': 'Urgente', 'color': Colors.red},
+      'immediate': {'label': 'Urgente', 'color': Colors.red},
     };
 
-    final config = priorityConfig[priorite] ?? {'label': priorite, 'color': Colors.grey};
+    final config = priorityConfig[priorite.toLowerCase()] ?? {'label': priorite, 'color': Colors.grey};
 
-    return Text(
-      config['label'] as String,
-      style: TextStyle(
-        color: config['color'] as Color,
-        fontSize: 10,
-        fontWeight: FontWeight.bold,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: (config['color'] as Color).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: (config['color'] as Color).withValues(alpha: 0.4),
+          width: 0.9,
+        ),
+      ),
+      child: Text(
+        config['label'] as String,
+        style: TextStyle(
+          color: config['color'] as Color,
+          fontWeight: FontWeight.bold,
+          fontSize: 11,
+        ),
       ),
     );
   }

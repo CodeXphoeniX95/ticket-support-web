@@ -27,8 +27,22 @@ class AuthProvider {
       print('📡 Status: ${response.statusCode}');
       print('📦 Body: ${response.body}');
 
+      Map<String, dynamic> data = {};
+      try {
+        if (response.body.trim().startsWith('{') || response.body.trim().startsWith('[')) {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) {
+            data = decoded;
+          }
+        }
+      } catch (_) {
+        // Body was non-JSON HTML/text response
+      }
+
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        if (data.isEmpty) {
+          throw Exception('Réponse invalide du serveur (Format non JSON)');
+        }
         if (data['token'] != null) {
           _storage.write(AppConstants.keyToken, data['token']);
         }
@@ -36,16 +50,26 @@ class AuthProvider {
       } else if (response.statusCode == 401) {
         throw Exception('Email ou mot de passe incorrect');
       } else if (response.statusCode == 422) {
-        final data = jsonDecode(response.body);
         final errors = data['errors'] ?? {};
-        final messages = errors.values.map((e) => e.join(', ')).join(', ');
-        throw Exception('Données invalides: $messages');
+        final messages = errors is Map ? errors.values.map((e) => e is List ? e.join(', ') : e.toString()).join(', ') : 'Données invalides';
+        throw Exception('Données invalides : $messages');
+      } else if (response.statusCode == 403) {
+        throw Exception('Action non autorisée (HTTP 403)');
+      } else if (response.statusCode == 500) {
+        throw Exception('Erreur interne du serveur (HTTP 500)');
       } else {
-        throw Exception('Erreur serveur : ${response.statusCode}');
+        throw Exception('Erreur serveur (${response.statusCode})');
       }
     } catch (e) {
       print('❌ Exception: $e');
-      throw Exception('Erreur de connexion: $e');
+      final errStr = e.toString().toLowerCase();
+      if (errStr.contains('formatstatement') || errStr.contains('formatexception') || errStr.contains('unexpected character') || errStr.contains('<br')) {
+        throw Exception('Le serveur a retourné une réponse invalide. Veuillez vérifier le serveur Laravel.');
+      }
+      if (errStr.contains('socketexception') || errStr.contains('timeout') || errStr.contains('connection refused')) {
+        throw Exception('Impossible de contacter le serveur. Veuillez vérifier votre connexion.');
+      }
+      rethrow;
     }
   }
 

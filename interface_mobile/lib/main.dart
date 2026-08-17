@@ -12,6 +12,7 @@ import 'views/screens/dashboard_exploitation_screen.dart';
 import 'views/screens/ticket_detail_screen.dart';
 import 'views/screens/ticket_create_screen.dart';
 import 'views/screens/assign_ticket_screen.dart';
+import 'views/screens/admin_dashboard_screen.dart';
 import 'views/screens/openproject_projects_screen.dart';
 
 
@@ -37,6 +38,15 @@ class MyApp extends StatelessWidget {
           page: () => const LoginScreen(),
           binding: BindingsBuilder(() {
             Get.lazyPut(() => AuthController());
+          }),
+        ),
+        GetPage(
+          name: AppConstants.routeAdminDashboard,
+          page: () => const AdminDashboardScreen(),
+          binding: BindingsBuilder(() {
+            Get.lazyPut(() => TicketController());
+            Get.lazyPut(() => AuthController());
+            Get.lazyPut(() => ProfileController());
           }),
         ),
         GetPage(

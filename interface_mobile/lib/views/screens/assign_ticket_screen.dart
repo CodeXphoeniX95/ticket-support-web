@@ -132,17 +132,35 @@ class AssignTicketScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
 
-            Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: controller.users.length,
-                itemBuilder: (context, index) {
-                  final user = controller.users[index];
-                  final isSelected = ticket.assigneAId == user.id;
+            Builder(
+              builder: (context) {
+                final assignableUsers = controller.users.where((u) {
+                  final role = (u.role?.libelle ?? '').toLowerCase();
+                  return role != 'client';
+                }).toList();
 
-                  return _buildUserCard(context, user, isSelected, controller);
-                },
-              ),
+                if (assignableUsers.isEmpty) {
+                  return Center(
+                    child: Text(
+                      'Aucun intervenant (développeur ou exploitation) disponible',
+                      style: TextStyle(color: AppTheme.textSecondary),
+                    ),
+                  );
+                }
+
+                return Expanded(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: assignableUsers.length,
+                    itemBuilder: (context, index) {
+                      final user = assignableUsers[index];
+                      final isSelected = ticket.assigneAId == user.id;
+
+                      return _buildUserCard(context, user, isSelected, controller);
+                    },
+                  ),
+                );
+              },
             ),
           ],
         );
@@ -151,10 +169,12 @@ class AssignTicketScreen extends StatelessWidget {
   }
 
   Widget _buildUserCard(BuildContext context, UserModel user, bool isSelected, TicketController controller) {
+    final roleLibelle = user.role?.libelle ?? 'Intervenant';
+
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: isSelected ? AppTheme.primary.withOpacity(0.05) : Colors.white,
+        color: isSelected ? AppTheme.primary.withValues(alpha: 0.05) : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isSelected ? AppTheme.primary : Colors.grey.shade200,
@@ -162,7 +182,7 @@ class AssignTicketScreen extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 4,
             offset: const Offset(0, 1),
           ),
@@ -186,9 +206,26 @@ class AssignTicketScreen extends StatelessWidget {
             color: isSelected ? AppTheme.primary : AppTheme.textPrimary,
           ),
         ),
-        subtitle: Text(
-          user.email,
-          style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+        subtitle: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          children: [
+            Text(
+              user.email,
+              style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.blue.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                roleLibelle,
+                style: const TextStyle(fontSize: 11, color: Colors.blue, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
         ),
         trailing: isSelected
             ? Container(
@@ -250,30 +287,46 @@ class AssignTicketScreen extends StatelessWidget {
                 if (controller.openProjectProjects.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   const Text(
-                    'Projet OpenProject (optionnel) :',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    'Projet OpenProject (Optionnel) :',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
-                  DropdownButton<int>(
-                    isExpanded: true,
-                    value: selectedProjectId,
-                    hint: const Text('Aucun projet'),
-                    items: [
-                      const DropdownMenuItem<int>(
-                        value: null,
-                        child: Text('Aucun (Ne pas synchroniser)'),
-                      ),
-                      ...controller.openProjectProjects.map((project) {
-                        return DropdownMenuItem<int>(
-                          value: project['id'] as int,
-                          child: Text(project['name'] ?? 'Projet ${project['id']}'),
-                        );
-                      }),
-                    ],
-                    onChanged: (value) {
-                      setState(() {
-                        selectedProjectId = value;
-                      });
+                  Builder(
+                    builder: (context) {
+                      final projects = controller.openProjectProjects;
+                      final List<DropdownMenuItem<int?>> dropdownItems = [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('Aucun projet (Optionnel)', style: TextStyle(color: Colors.grey)),
+                        ),
+                      ];
+
+                      for (final p in projects) {
+                        final pId = p['id'] is int ? p['id'] as int : int.tryParse(p['id']?.toString() ?? '');
+                        if (pId != null && !dropdownItems.any((item) => item.value == pId)) {
+                          dropdownItems.add(
+                            DropdownMenuItem<int?>(
+                              value: pId,
+                              child: Text(p['name']?.toString() ?? 'Projet $pId'),
+                            ),
+                          );
+                        }
+                      }
+
+                      final bool hasMatchingValue = dropdownItems.any((item) => item.value == selectedProjectId);
+                      final int? safeValue = hasMatchingValue ? selectedProjectId : null;
+
+                      return DropdownButton<int?>(
+                        isExpanded: true,
+                        value: safeValue,
+                        hint: const Text('Aucun projet (Optionnel)'),
+                        items: dropdownItems,
+                        onChanged: (value) {
+                          setState(() {
+                            selectedProjectId = value;
+                          });
+                        },
+                      );
                     },
                   ),
                 ],

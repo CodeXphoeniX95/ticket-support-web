@@ -51,21 +51,31 @@ class AuthController extends GetxController {
       final userData = result['user'] ?? result;
       final user = UserModel.fromJson(userData);
 
-      _storage.write(AppConstants.keyUser, user.toJson());
-      _storage.write(AppConstants.keyRole, user.role?.libelle ?? 'developpeur');
+      _storage.write(AppConstants.keyUser, userData);
+      _storage.write('user_name', user.nom);
+      _storage.write('user_email', user.email);
+      _storage.write('user_id', user.id);
 
-      print('✅ Rôle détecté : ${user.role?.libelle}');
+      final roleName = (user.role?.libelle ?? 'developpeur').toLowerCase();
+      _storage.write(AppConstants.keyRole, roleName);
 
-      // Redirection
-      if (user.role?.libelle == 'exploitation') {
+      print('✅ Rôle détecté : $roleName');
+
+      // Redirection selon le rôle exact backend (admin, gestionnaire, exploitation, developpeur, client)
+      if (roleName == 'admin') {
+        Get.offAllNamed(AppConstants.routeAdminDashboard);
+      } else if (roleName == 'exploitation' || roleName == 'gestionnaire') {
         Get.offAllNamed(AppConstants.routeDashboardExploitation);
-      } else if (user.role?.libelle == 'developpeur') {
-        Get.offAllNamed(AppConstants.routeDashboardDeveloppeur);
       } else {
-        errorMessage.value = 'Rôle non reconnu';
+        Get.offAllNamed(AppConstants.routeDashboardDeveloppeur);
       }
     } catch (e) {
-      errorMessage.value = e.toString().replaceAll('Exception: ', '');
+      final errStr = e.toString().replaceAll('Exception: ', '').trim();
+      if (errStr.contains('<br') || errStr.contains('FormatException') || errStr.contains('Unexpected character')) {
+        errorMessage.value = 'Le serveur a rencontré un problème ou a renvoyé une réponse invalide. Veuillez réessayer.';
+      } else {
+        errorMessage.value = errStr;
+      }
     } finally {
       isLoading.value = false;
     }

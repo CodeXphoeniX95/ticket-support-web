@@ -28,6 +28,7 @@ class TicketController extends GetxController {
   final RxString selectedFilter = 'tous'.obs;
   final RxString searchQuery = ''.obs;
   final RxBool showMyTicketsOnly = false.obs;
+  final RxnInt selectedProjectIdForCreate = RxnInt();
 
   final commentController = TextEditingController();
 
@@ -35,6 +36,7 @@ class TicketController extends GetxController {
   Future<void> createTicket() async {
     final String title = titleController.text.trim();
     final String description = descriptionController.text.trim();
+    final int? projectId = selectedProjectIdForCreate.value;
 
     if (title.isEmpty || description.isEmpty) {
       errorMessage.value = 'Veuillez remplir tous les champs';
@@ -45,10 +47,11 @@ class TicketController extends GetxController {
     errorMessage.value = '';
 
     try {
-      final success = await _ticketProvider.createTicket(title, description);
+      final success = await _ticketProvider.createTicket(title, description, projectId: projectId);
       if (success) {
         titleController.clear();
         descriptionController.clear();
+        selectedProjectIdForCreate.value = null;
         Get.back();
         await loadTickets();
         Get.snackbar(
@@ -73,10 +76,24 @@ class TicketController extends GetxController {
   String get userRole => _storage.read(AppConstants.keyRole) ?? '';
 
   bool get isServiceExploitation =>
-      userRole == 'service_exploitation' || userRole == 'exploitation';
+      userRole == 'exploitation' || userRole == 'gestionnaire' || userRole == 'admin';
 
   bool get isDeveloppeur =>
-      userRole == 'developpeur' || userRole == 'developer';
+      userRole == 'developpeur';
+
+  bool get isAdmin =>
+      userRole == 'admin';
+
+  bool get isGestionnaire =>
+      userRole == 'gestionnaire';
+
+  // Seuls les rôles admin et gestionnaire possèdent la permission tickets.assign
+  // leur permettant de valider/clôturer un ticket (validateResolution) ou de le rejeter (reject).
+  bool get canValidateResolution =>
+      isAdmin || isGestionnaire;
+
+  bool get isClient =>
+      userRole == 'client';
 
   List<TicketModel> get filteredTickets {
     List<TicketModel> result = tickets;
@@ -87,18 +104,25 @@ class TicketController extends GetxController {
         final s = t.statut.toLowerCase();
         if (f == 'soumis') return s == 'soumis' || s == 'new';
         if (f == 'en_cours') return s == 'en_cours' || s == 'in_progress';
-        if (f == 'resolu') return s == 'resolu' || s == 'done';
+        if (f == 'resolu') return s == 'resolu' || s == 'done' || s == 'resolved';
         if (f == 'termine') return s == 'termine' || s == 'closed';
         if (f == 'rejete') return s == 'rejete' || s == 'rejected';
+        if (f == 'reouvert') return s == 'reouvert' || s == 'reopened';
         return s == f;
       }).toList();
     }
 
     if (showMyTicketsOnly.value) {
       final userId = currentUserId;
-      result = result
-          .where((t) => t.assigneAId == userId)
-          .toList();
+      if (isClient) {
+        result = result
+            .where((t) => t.clientId == userId)
+            .toList();
+      } else {
+        result = result
+            .where((t) => t.assigneAId == userId)
+            .toList();
+      }
     }
 
     if (searchQuery.value.isNotEmpty) {
@@ -129,6 +153,7 @@ class TicketController extends GetxController {
     super.onInit();
     loadTickets();
     loadOpenProjectProjects();
+    loadOpenProjectUsers();
   }
 
   Future<void> loadTickets() async {
@@ -137,12 +162,14 @@ class TicketController extends GetxController {
 
     try {
       final List<TicketModel> result = await _ticketProvider.getTickets();
+      result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       tickets.assignAll(result);
 
       if (isDeveloppeur) {
         final userId = currentUserId;
         final List<TicketModel> myResult =
             await _ticketProvider.getTicketsByUser(userId);
+        myResult.sort((a, b) => b.createdAt.compareTo(a.createdAt));
         myTickets.assignAll(myResult);
       }
     } catch (e) {
@@ -157,29 +184,86 @@ final RxList<Map<String, dynamic>> openProjectProjects = <Map<String, dynamic>>[
 final RxBool isLoadingProjects = false.obs;
 
 // Méthode pour charger les projets
-Future<void> loadOpenProjectProjects() async {
-  isLoadingProjects.value = true;
-  try {
-    final projects = await _ticketProvider.getOpenProjectProjects();
-    openProjectProjects.assignAll(projects);
-    print('✅ ${projects.length} projets OpenProject chargés');
-  } catch (e) {
-    print('❌ Erreur chargement projets: $e');
-  } finally {
-    isLoadingProjects.value = false;
+  Future<void> loadOpenProjectProjects() async {
+    isLoadingProjects.value = true;
+    try {
+      final projects = await _ticketProvider.getOpenProjectProjects();
+      openProjectProjects.assignAll(projects);
+    } catch (e) {
+      print('❌ Erreur chargement projets: $e');
+    } finally {
+      isLoadingProjects.value = false;
+    }
   }
-}
 
-  Future<void> selectTicket(int ticketId) async {
+  final RxList<Map<String, dynamic>> openProjectUsers = <Map<String, dynamic>>[].obs;
+  final RxBool isLoadingOpenProjectUsers = false.obs;
+
+  Future<void> loadOpenProjectUsers() async {
+    isLoadingOpenProjectUsers.value = true;
+    try {
+      final users = await _ticketProvider.getOpenProjectUsers();
+      openProjectUsers.assignAll(users);
+    } catch (e) {
+      print('❌ Erreur chargement utilisateurs OpenProject: $e');
+    } finally {
+      isLoadingOpenProjectUsers.value = false;
+    }
+  }
+
+  final RxList<TicketModel> projectTickets = <TicketModel>[].obs;
+  final RxBool isLoadingProjectTickets = false.obs;
+
+  Future<List<TicketModel>> getTicketsForProject(int projectId) async {
+    isLoadingProjectTickets.value = true;
+    try {
+      final localProjectTickets = tickets.where((t) => t.openProjectId == projectId).toList();
+      final openProjectTicketsList = await _ticketProvider.getOpenProjectTickets(projectId);
+
+      final Map<int, TicketModel> combinedMap = {};
+      for (final t in localProjectTickets) {
+        combinedMap[t.id] = t;
+      }
+      for (final t in openProjectTicketsList) {
+        if (!combinedMap.containsKey(t.id)) {
+          combinedMap[t.id] = t;
+        }
+      }
+
+      final result = combinedMap.values.toList();
+      result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      projectTickets.assignAll(result);
+      return result;
+    } catch (e) {
+      return [];
+    } finally {
+      isLoadingProjectTickets.value = false;
+    }
+  }
+
+  Future<void> selectTicket(int ticketId, {TicketModel? fallbackTicket}) async {
     isLoading.value = true;
 
     try {
-      final TicketModel? ticket =
-          await _ticketProvider.getTicketById(ticketId);
+      TicketModel? ticket;
+      try {
+        ticket = await _ticketProvider.getTicketById(ticketId);
+      } catch (_) {
+        ticket = null;
+      }
+
+      ticket ??= fallbackTicket;
+      if (ticket == null) {
+        ticket = tickets.firstWhereOrNull((t) => t.id == ticketId) ??
+            projectTickets.firstWhereOrNull((t) => t.id == ticketId);
+      }
+
       selectedTicket.value = ticket;
-      await loadComments(ticketId);
+      if (ticket != null) {
+        await loadComments(ticket.id);
+      }
     } catch (e) {
-      errorMessage.value = 'Impossible de charger le ticket';
+      selectedTicket.value = fallbackTicket;
     } finally {
       isLoading.value = false;
     }
@@ -190,12 +274,22 @@ Future<void> loadOpenProjectProjects() async {
     errorMessage.value = '';
 
     try {
-      final bool success =
-          await _ticketProvider.assignTicket(ticketId, userId);
+      final selectedUser = users.firstWhereOrNull((u) => u.id == userId);
+      final roleLib = (selectedUser?.role?.libelle ?? '').toLowerCase();
+      final assignedTeam = (roleLib.contains('dev') || roleLib.contains('developpeur'))
+          ? 'developpement'
+          : 'exploitation';
 
-      if (success) {
+      final res = await _ticketProvider.assignTicket(
+        ticketId,
+        userId,
+        assignedTeam: assignedTeam,
+      );
+
+      if (res.success) {
+        final ticketObj = selectedTicket.value;
+
         if (projectId != null) {
-          final ticketObj = selectedTicket.value;
           await _ticketProvider.syncToOpenProject(
             ticketId: ticketId,
             projectId: projectId,
@@ -204,24 +298,67 @@ Future<void> loadOpenProjectProjects() async {
             reference: ticketObj?.reference,
           );
         }
+
         await loadTickets();
-        if (selectedTicket.value?.id == ticketId) {
-          await selectTicket(ticketId);
-        }
-        Get.back();
+        await selectTicket(ticketId);
+
         Get.snackbar(
           'Succès',
           projectId != null
-              ? 'Ticket assigné et synchronisé vers OpenProject'
-              : 'Ticket assigné avec succès',
+              ? 'Ticket passé En cours, assigné et synchronisé vers OpenProject'
+              : 'Ticket passé En cours et assigné avec succès',
           snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade700,
+          colorText: Colors.white,
+        );
+      } else {
+        Get.snackbar(
+          'Erreur serveur',
+          res.message.isNotEmpty ? res.message : 'Impossible d\'assigner ce ticket.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade700,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 5),
         );
       }
     } catch (e) {
-      errorMessage.value = 'Échec de l\'assignation';
+      errorMessage.value = 'Échec du traitement: $e';
+      Get.snackbar(
+        'Erreur',
+        formatServerError(e),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
     } finally {
       isSubmitting.value = false;
     }
+  }
+
+  String formatServerError(dynamic error, {String fallback = 'Une erreur est survenue sur le serveur.'}) {
+    final errStr = error.toString().toLowerCase();
+
+    if (errStr.contains('403') || errStr.contains('unauthorized') || errStr.contains('accessdenied') || errStr.contains('non autorisé')) {
+      return 'Action non autorisée (HTTP 403) : Vous n\'avez pas les permissions nécessaires ou cette transition n\'est pas autorisée pour l\'état actuel du ticket.';
+    }
+    if (errStr.contains('405') || errStr.contains('methodnotallowed')) {
+      return 'Méthode non autorisée (HTTP 405) : La requête n\'est pas supportée pour cette route sur le serveur.';
+    }
+    if (errStr.contains('404') || errStr.contains('notfound')) {
+      return 'Introuvable (HTTP 404) : Le ticket ou l\'élément demandé n\'existe pas sur le serveur.';
+    }
+    if (errStr.contains('401') || errStr.contains('unauthenticated')) {
+      return 'Non authentifié (HTTP 401) : Votre session a expiré. Veuillez vous reconnecter.';
+    }
+    if (errStr.contains('500') || errStr.contains('internal server')) {
+      return 'Erreur serveur (HTTP 500) : Problème interne sur le serveur Laravel. Veuillez réessayer ultérieurement.';
+    }
+    if (errStr.contains('socketexception') || errStr.contains('timeout') || errStr.contains('connection refused') || errStr.contains('network')) {
+      return 'Erreur de connexion : Impossible de joindre le serveur. Vérifiez votre connexion internet.';
+    }
+
+    final cleaned = error.toString().replaceAll('Exception: ', '').trim();
+    return cleaned.isNotEmpty ? cleaned : fallback;
   }
 
   Future<void> updateStatus(int ticketId, String newStatus, {String? reason}) async {
@@ -230,6 +367,8 @@ Future<void> loadOpenProjectProjects() async {
         'Erreur',
         'Le motif de rejet est obligatoire',
         snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
       );
       return;
     }
@@ -238,10 +377,23 @@ Future<void> loadOpenProjectProjects() async {
     errorMessage.value = '';
 
     try {
-      final bool success =
-          await _ticketProvider.updateStatus(ticketId, newStatus);
+      final currentStatut = selectedTicket.value?.statut ?? 'inconnu';
+      print('🔄 Tentative de mise à jour du statut : ticketId=$ticketId, statutActuel=$currentStatut, nouveauStatut=$newStatus, userRole=$userRole');
 
-      if (success) {
+      var res = await _ticketProvider.updateStatus(ticketId, newStatus);
+
+      // Si l'exploitation/admin clôture directement un ticket qui n'est pas encore au statut "resolu" (Terminé),
+      // la machine à états du serveur exige de passer par "resolu" puis "termine".
+      if (!res.success && newStatus == 'termine' && (isServiceExploitation || isAdmin)) {
+        print('ℹ️ Tentative de passage intermédiaire par resolu...');
+        final resResolu = await _ticketProvider.updateStatus(ticketId, 'resolu');
+        if (resResolu.success) {
+          res = await _ticketProvider.updateStatus(ticketId, 'termine');
+        }
+      }
+
+      if (res.success) {
+        print('✅ Statut mis à jour avec succès : $newStatus');
         if (reason != null && reason.trim().isNotEmpty) {
           await _ticketProvider.addComment(
             ticketId,
@@ -252,17 +404,44 @@ Future<void> loadOpenProjectProjects() async {
         }
 
         await loadTickets();
-        if (selectedTicket.value?.id == ticketId) {
-          await selectTicket(ticketId);
-        }
+        await selectTicket(ticketId);
+
         Get.snackbar(
           'Succès',
-          'Statut mis à jour',
+          'Statut mis à jour avec succès',
           snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade700,
+          colorText: Colors.white,
+        );
+      } else {
+        print('❌ Échec de mise à jour du statut: statusCode=${res.statusCode}, message=${res.message}');
+        String msg = formatServerError(res.message);
+        if (res.statusCode == 403 || res.message.contains('403') || res.message.contains('unauthorized')) {
+          if (newStatus == 'termine') {
+            msg = 'Action non autorisée (403) : Seul un Administrateur ou Gestionnaire peut valider et clôturer ce ticket (marquer au statut Clôturé).';
+          } else if (newStatus == 'resolu') {
+            msg = 'Transition non autorisée (403) : Seul le développeur assigné à ce ticket peut le marquer comme Terminé.';
+          } else if (newStatus == 'rejete') {
+            msg = 'Transition non autorisée (403) : Le rejet est uniquement autorisé pour un Administrateur/Gestionnaire sur un ticket au statut Nouveau.';
+          }
+        }
+        Get.snackbar(
+          'Action non autorisée',
+          msg,
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.orange.shade900,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 5),
         );
       }
     } catch (e) {
-      errorMessage.value = 'Échec de la mise à jour';
+      Get.snackbar(
+        'Erreur',
+        formatServerError(e),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
     } finally {
       isSubmitting.value = false;
     }
@@ -274,6 +453,8 @@ Future<void> loadOpenProjectProjects() async {
     try {
       final List<TicketCommentModel> result =
           await _ticketProvider.getComments(ticketId);
+      // Trier du plus récent au plus ancien (nouveaux en haut)
+      result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       comments.assignAll(result);
     } catch (e) {
       errorMessage.value = 'Impossible de charger les commentaires';
@@ -284,6 +465,14 @@ Future<void> loadOpenProjectProjects() async {
 
   final RxList<UserModel> users = <UserModel>[].obs;
   final RxBool isLoadingUsers = false.obs;
+
+  Future<List<UserModel>> loadAssignableUsers() async {
+    await loadUsers();
+    return users.where((u) {
+      final r = (u.role?.libelle ?? '').toLowerCase();
+      return r == 'developpeur' || r == 'exploitation' || r == 'gestionnaire' || r == 'admin';
+    }).toList();
+  }
 
   Future<void> loadUsers() async {
     isLoadingUsers.value = true;
@@ -333,6 +522,8 @@ Future<void> loadOpenProjectProjects() async {
           'Succès',
           'Ticket synchronisé vers OpenProject',
           snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade700,
+          colorText: Colors.white,
         );
       }
     } catch (e) {
@@ -342,14 +533,16 @@ Future<void> loadOpenProjectProjects() async {
     }
   }
 
-  Future<void> addComment(int ticketId, {bool visibleClient = false}) async {
-    final String contenu = commentController.text.trim();
+  Future<void> addComment(int ticketId, {String? content, bool visibleClient = false}) async {
+    final String contenu = (content ?? commentController.text).trim();
 
     if (contenu.isEmpty) {
       Get.snackbar(
         'Erreur',
         'Le commentaire ne peut pas être vide',
         snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
       );
       return;
     }
@@ -359,19 +552,42 @@ Future<void> loadOpenProjectProjects() async {
     try {
       final int authorId = currentUserId;
 
-      final bool success = await _ticketProvider.addComment(
+      final res = await _ticketProvider.addComment(
         ticketId,
         authorId,
         contenu,
         visibleClient,
       );
 
-      if (success) {
+      if (res.success) {
         commentController.clear();
         await loadComments(ticketId);
+        Get.snackbar(
+          'Succès',
+          'Commentaire ajouté avec succès',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade700,
+          colorText: Colors.white,
+        );
+      } else {
+        Get.snackbar(
+          'Erreur serveur',
+          res.message.isNotEmpty ? res.message : 'Échec de l\'envoi du commentaire',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade700,
+          colorText: Colors.white,
+          duration: const Duration(seconds: 5),
+        );
       }
     } catch (e) {
       errorMessage.value = 'Échec de l\'ajout du commentaire';
+      Get.snackbar(
+        'Erreur',
+        'Erreur lors de l\'envoi: $e',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
     } finally {
       isSubmitting.value = false;
     }
@@ -381,8 +597,145 @@ Future<void> loadOpenProjectProjects() async {
     selectedFilter.value = filter;
   }
 
-  @override
-  Future<void> refresh() async {
+  Future<void> createUser({
+    required String name,
+    required String email,
+    required String password,
+    required String role,
+    int? openProjectId,
+    List<int>? subscribedProjectIds,
+  }) async {
+    isSubmitting.value = true;
+    errorMessage.value = '';
+
+    try {
+      final res = await _ticketProvider.createUser(
+        name: name,
+        email: email,
+        password: password,
+        role: role,
+        openProjectId: openProjectId,
+        subscribedProjectIds: subscribedProjectIds,
+      );
+
+      if (res.success) {
+        await loadUsers();
+        Get.snackbar(
+          'Succès',
+          'Utilisateur $name créé avec succès',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade700,
+          colorText: Colors.white,
+        );
+      } else {
+        Get.snackbar(
+          'Erreur',
+          formatServerError(res.message),
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade700,
+          colorText: Colors.white,
+        );
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Erreur',
+        formatServerError(e),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
+    } finally {
+      isSubmitting.value = false;
+    }
+  }
+
+  Future<void> updateUser({
+    required int userId,
+    required String name,
+    required String email,
+    required String role,
+    int? openProjectId,
+    List<int>? subscribedProjectIds,
+  }) async {
+    isSubmitting.value = true;
+    try {
+      final res = await _ticketProvider.updateUser(
+        userId: userId,
+        name: name,
+        email: email,
+        role: role,
+        openProjectId: openProjectId,
+        subscribedProjectIds: subscribedProjectIds,
+      );
+
+      if (res.success) {
+        await loadUsers();
+        Get.snackbar(
+          'Succès',
+          'Utilisateur $name mis à jour',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade700,
+          colorText: Colors.white,
+        );
+      } else {
+        Get.snackbar(
+          'Erreur',
+          formatServerError(res.message),
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade700,
+          colorText: Colors.white,
+        );
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Erreur',
+        formatServerError(e),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
+    } finally {
+      isSubmitting.value = false;
+    }
+  }
+
+  Future<void> deleteUser(int userId, String name) async {
+    isSubmitting.value = true;
+    try {
+      final res = await _ticketProvider.deleteUser(userId);
+
+      if (res.success) {
+        users.removeWhere((u) => u.id == userId);
+        Get.snackbar(
+          'Succès',
+          'Utilisateur $name supprimé avec succès',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade700,
+          colorText: Colors.white,
+        );
+      } else {
+        Get.snackbar(
+          'Erreur',
+          formatServerError(res.message),
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade700,
+          colorText: Colors.white,
+        );
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Erreur',
+        formatServerError(e),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
+    } finally {
+      isSubmitting.value = false;
+    }
+  }
+
+  Future<void> refreshTickets() async {
     await loadTickets();
   }
 

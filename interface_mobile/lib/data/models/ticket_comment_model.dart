@@ -21,10 +21,16 @@ class TicketCommentModel {
       TicketCommentModel(
         id: int.tryParse(json['id'].toString()) ?? 0,
         ticketId: int.tryParse(json['ticket_id'].toString()) ?? 0,
-        authorId: int.tryParse(json['author_id'].toString()) ?? 0,
-        authorName: json['author']?['name']?.toString() ?? json['author_name']?.toString(),  // ← AJOUTE
-        contenu: json['contenu'] ?? '',
-        visibleClient: json['visible_client'] ?? true,
+        authorId: int.tryParse(json['author_id']?.toString() ?? json['user_id']?.toString() ?? '0') ?? 0,
+        authorName: json['author']?['name']?.toString() ??
+            json['user']?['name']?.toString() ??
+            json['user']?['nom']?.toString() ??
+            json['author_name']?.toString(),
+        contenu: json['contenu']?.toString() ??
+            json['body']?.toString() ??
+            json['content']?.toString() ??
+            '',
+        visibleClient: json['visible_client'] ?? !(json['is_internal'] ?? false),
         createdAt: json['created_at'] != null
             ? DateTime.parse(json['created_at'])
             : DateTime.now(),

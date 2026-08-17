@@ -6,6 +6,7 @@ class UserModel {
   final String email;
   final bool statut;
   final int organisationId;
+  final int? openProjectId;
   final RoleModel? role;
 
   UserModel({
@@ -14,6 +15,7 @@ class UserModel {
     required this.email,
     required this.statut,
     required this.organisationId,
+    this.openProjectId,
     this.role,
   });
 
@@ -23,6 +25,11 @@ class UserModel {
     email: json['email']?.toString() ?? '',
     statut: json['statut'] ?? json['is_active'] ?? true,
     organisationId: int.tryParse(json['organisation_id']?.toString() ?? '1') ?? 1,
+    openProjectId: json['openproject_user_id'] != null
+        ? int.tryParse(json['openproject_user_id']?.toString() ?? '')
+        : (json['openproject_id'] != null
+            ? int.tryParse(json['openproject_id']?.toString() ?? '')
+            : null),
     role: _parseRole(json),
   );
 

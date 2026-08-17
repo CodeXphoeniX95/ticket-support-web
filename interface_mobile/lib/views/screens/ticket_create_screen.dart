@@ -24,12 +24,11 @@ class TicketCreateScreen extends StatelessWidget {
           onPressed: () => Get.back(),
         ),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ❌ Enlève "const" ici
             Text(
               'Titre de la demande',
               style: TextStyle(
@@ -47,7 +46,51 @@ class TicketCreateScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // ❌ Enlève "const" ici
+            Text(
+              'Projet de l\'abonnement concerné :',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Obx(() {
+              final projects = controller.openProjectProjects;
+              final List<DropdownMenuItem<int>> dropdownItems = [];
+
+              for (final p in projects) {
+                final pId = p['id'] is int ? p['id'] as int : int.tryParse(p['id']?.toString() ?? '');
+                if (pId != null && !dropdownItems.any((item) => item.value == pId)) {
+                  dropdownItems.add(
+                    DropdownMenuItem<int>(
+                      value: pId,
+                      child: Text(p['name']?.toString() ?? 'Projet $pId'),
+                    ),
+                  );
+                }
+              }
+
+              final safeVal = dropdownItems.any((i) => i.value == controller.selectedProjectIdForCreate.value)
+                  ? controller.selectedProjectIdForCreate.value
+                  : (dropdownItems.isNotEmpty ? dropdownItems.first.value : null);
+
+              return DropdownButtonFormField<int>(
+                isExpanded: true,
+                initialValue: safeVal,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  hintText: 'Sélectionner votre projet',
+                ),
+                items: dropdownItems,
+                onChanged: (val) {
+                  controller.selectedProjectIdForCreate.value = val;
+                },
+              );
+            }),
+            const SizedBox(height: 16),
+
             Text(
               'Description détaillée',
               style: TextStyle(
@@ -73,10 +116,10 @@ class TicketCreateScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
-                      color: AppTheme.error.withOpacity(0.08),
+                      color: AppTheme.error.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: AppTheme.error.withOpacity(0.3),
+                        color: AppTheme.error.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Text(
@@ -86,18 +129,19 @@ class TicketCreateScreen extends StatelessWidget {
                   )
                 : const SizedBox.shrink()),
 
-            const Spacer(),
+            const SizedBox(height: 24),
 
             // Bouton Créer
             Obx(() => SizedBox(
               width: double.infinity,
+              height: 48,
               child: ElevatedButton(
                 onPressed: controller.isSubmitting.value
                     ? null
                     : () => controller.createTicket(),
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
                   backgroundColor: AppTheme.primary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 child: controller.isSubmitting.value
                     ? const SizedBox(
@@ -112,7 +156,7 @@ class TicketCreateScreen extends StatelessWidget {
                         'Créer la demande',
                         style: TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.bold,
                           fontSize: 16,
                         ),
                       ),
