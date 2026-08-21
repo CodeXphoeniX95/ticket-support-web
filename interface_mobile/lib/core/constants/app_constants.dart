@@ -1,6 +1,6 @@
 class AppConstants {
   // ── Laravel API ──
-  static const String baseUrl = 'http://172.17.71.87:8000';  
+  static const String baseUrl = 'http://172.17.71.88:8000';  
   //static const String baseUrl = 'http://172.17.71.104:8000';  
 
   // ── OpenProject ──
